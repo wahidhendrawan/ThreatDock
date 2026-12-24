@@ -67,6 +67,9 @@ ThreatDock is designed to centralize and automate the workflow of Security Opera
 - **Contextual Asset Intelligence**: Deeply enriches assets with mapped CVEs, active IOCs, vendor risks, and OSINT findings.
 - **Unified Risk Prioritization**: Single scoring system across External Assets, Digital Risk, Brand Exposure, and Third-Party Risk Management.
 - **Case Management Workflow**: Alert ownership, priority, SLA dates, tags, summaries, comments, and audit history for SOC triage.
+- **Alert Triage & Fatigue Control**: Validate triage fields, bulk-update up to 500 alerts, snooze/suppress noisy alerts with an expiring reason, and track the actionable backlog, aging, SLA risk and noisiest sources (`GET /api/alerts/fatigue`).
+- **Duplicate / Correlation Clusters**: Group alerts that share a CVE, GHSA or normalised title across sources and triage the whole cluster in one call (`GET /api/alerts/groups`, `POST /api/alerts/triage` with `group_key`).
+- **Standard Export & Case Handoff**: Export alerts as a `security-findings` v0.1 bundle, JSON or CSV, and hand a case off to GolekThreat, Forensis or a generic webhook with retry (`GET /api/alerts/export`, `POST /api/alerts/handoff`).
 - **Operational Intel Health**: Collector health dashboard, ingestion history, IOC registry, and cross-source correlations.
 - **Context-Rich Threat Analysis**: Visual MITRE ATT&CK distribution and deep correlation mapping.
 - **Dynamic Configuration**: UI-driven API key management with active validation status.
@@ -158,6 +161,47 @@ All channels are dispatched concurrently via `Promise.allSettled` — one channe
 
 ---
 
+## 🎯 Alert Triage & Case Handoff
+
+ThreatDock includes a full triage loop that keeps alert volume under control and
+makes handoff to the rest of the portfolio repeatable:
+
+- **Suppress / snooze** alerts with a required reason and a bounded expiry; terminal
+  statuses clear suppression automatically.
+- **Group duplicates** by CVE, GHSA or normalised title and triage an entire cluster
+  with one request.
+- **Measure alert fatigue** through the actionable backlog, unassigned and SLA-overdue
+  counts, aging buckets and the noisiest sources.
+- **Export** the current alert set as a [`security-findings`](https://github.com/wahidhendrawan/security-findings)
+  v0.1 bundle (validated against the vendored v0.1 JSON Schemas), raw JSON or CSV.
+- **Hand off** a case to GolekThreat, Forensis or a generic webhook. Every handoff is
+  recorded before delivery is attempted, so a failed or unconfigured webhook never
+  loses the bundle; failed deliveries can be retried with the stored payload.
+
+```bash
+# Triage a duplicate cluster
+curl -X POST http://localhost:5002/api/alerts/triage \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"group_key":"cve:CVE-2026-1111","status":"In Progress","priority":"P1","assignee":"alice"}'
+
+# Export open critical alerts as a security-findings v0.1 bundle
+curl "http://localhost:5002/api/alerts/export?status=Open&severity=Critical" \
+  -H "Authorization: Bearer $TOKEN"
+
+# Hand off to GolekThreat (configure GOLEKTHREAT_HANDOFF_URL / _TOKEN first)
+curl -X POST http://localhost:5002/api/alerts/handoff \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"destination":"golekthreat","group_key":"cve:CVE-2026-1111"}'
+```
+
+Handoff webhooks are HTTPS-only and must be allowlisted through
+`OUTBOUND_ALLOWED_HOSTS`; configure URLs and tokens via Settings or
+`GOLEKTHREAT_HANDOFF_URL`, `FORENSIS_HANDOFF_URL` and `HANDOFF_WEBHOOK_URL`.
+See [docs/ALERT_TRIAGE_HANDOFF.md](docs/ALERT_TRIAGE_HANDOFF.md) for the full
+contract, mapping tables, metric definitions and limitations.
+
+---
+
 ## 📊 Supported Integrations
 | Source | Type | Description | Config |
 | :--- | :--- | :--- | :--- |
@@ -207,6 +251,14 @@ open http://localhost:3000/api/docs
 | Method | Path | Description |
 | :--- | :--- | :--- |
 | `GET` | `/api/alerts?page=&limit=` | Paginated alerts with filters |
+| `GET` | `/api/alerts/export?format=security-findings` | Alert export: security-findings v0.1 bundle, JSON or CSV |
+| `GET` | `/api/alerts/fatigue` | Alert-fatigue, aging and SLA backlog metrics |
+| `GET` | `/api/alerts/groups` | Duplicate / correlation clusters for bulk triage |
+| `POST` | `/api/alerts/triage` | Bulk triage, assignment, suppression or suppression clear |
+| `POST` | `/api/alerts/handoff` | Create a case handoff and deliver it to a webhook |
+| `GET` | `/api/alerts/handoffs` | Recorded case handoffs (metadata) |
+| `GET` | `/api/alerts/handoffs/{id}` | Handoff record with handoff envelope and bundle |
+| `POST` | `/api/alerts/handoffs/{id}/retry` | Redeliver a recorded or failed handoff |
 | `GET` | `/api/assets?page=&limit=` | Paginated asset inventory |
 | `GET` | `/api/intelligence/indicators` | IOC registry |
 | `GET` | `/api/intelligence/indicators/export?format=csv` | IOC export (json, csv, stix) |
@@ -224,7 +276,7 @@ cd backend
 npm test
 ```
 
-Unit tests cover intelligence service (severity normalization, CVE extraction, domain parsing, indicator type detection), in-memory cache module (set/get/TTL/del/flush), job queue (buffered processing), API observability, and frontend UI flows.
+Unit tests cover intelligence service (severity normalization, CVE extraction, domain parsing, indicator type detection), in-memory cache module (set/get/TTL/del/flush), job queue (buffered processing), API observability, and frontend UI flows. Alert triage tests additionally validate `security-findings` v0.1 export bundles against the vendored JSON Schemas (AJV 2020-12) and exercise triage, suppression, dedupe, fatigue, handoff and webhook retry over HTTP with an in-memory database fake.
 
 ### Frontend Unit Tests
 ```bash

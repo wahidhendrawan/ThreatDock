@@ -44,7 +44,15 @@ const DEFAULT_SETTINGS = [
     vendorRiskDivisor: 5
   })],
   ['PUBLIC_DNS_SERVERS', process.env.PUBLIC_DNS_SERVERS || '1.1.1.1,8.8.8.8'],
-  ['MONITORED_BRANDS', '[]']
+  ['MONITORED_BRANDS', '[]'],
+  // Case handoff targets. URLs and tokens are encrypted at rest by settingsStore
+  // because their keys contain HANDOFF_URL / WEBHOOK_URL / TOKEN.
+  ['GOLEKTHREAT_HANDOFF_URL', process.env.GOLEKTHREAT_HANDOFF_URL || ''],
+  ['GOLEKTHREAT_HANDOFF_TOKEN', process.env.GOLEKTHREAT_HANDOFF_TOKEN || ''],
+  ['FORENSIS_HANDOFF_URL', process.env.FORENSIS_HANDOFF_URL || ''],
+  ['FORENSIS_HANDOFF_TOKEN', process.env.FORENSIS_HANDOFF_TOKEN || ''],
+  ['HANDOFF_WEBHOOK_URL', process.env.HANDOFF_WEBHOOK_URL || ''],
+  ['HANDOFF_WEBHOOK_TOKEN', process.env.HANDOFF_WEBHOOK_TOKEN || '']
 ];
 
 const ID_TABLES = new Set([
@@ -58,7 +66,8 @@ const ID_TABLES = new Set([
   'audit_logs',
   'ingestion_runs',
   'indicators',
-  'correlated_findings'
+  'correlated_findings',
+  'alert_handoffs'
 ]);
 
 function normalizeError(err) {
@@ -351,8 +360,28 @@ async function createSchema(db) {
       sla_due TEXT,
       tags TEXT DEFAULT '[]',
       case_summary TEXT,
+      suppressed_until TIMESTAMPTZ,
+      suppressed_reason TEXT,
       updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
       UNIQUE(source, "externalId")
+    )`,
+    `CREATE TABLE IF NOT EXISTS alert_handoffs (
+      id SERIAL PRIMARY KEY,
+      tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+      case_key TEXT NOT NULL,
+      title TEXT NOT NULL,
+      destination TEXT NOT NULL DEFAULT 'generic',
+      status TEXT NOT NULL DEFAULT 'recorded',
+      alert_ids TEXT NOT NULL DEFAULT '[]',
+      payload TEXT NOT NULL DEFAULT '{}',
+      notes TEXT,
+      delivery_status TEXT,
+      delivery_error TEXT,
+      webhook_host TEXT,
+      created_by TEXT,
+      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+      delivered_at TIMESTAMPTZ,
+      UNIQUE(tenant_id, case_key)
     )`,
     `CREATE TABLE IF NOT EXISTS assets (
       id SERIAL PRIMARY KEY,
@@ -570,6 +599,9 @@ async function createSchema(db) {
     'ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS status TEXT',
     'ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS event_name TEXT',
     'ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS metadata TEXT DEFAULT \'{}\'',
+    // Alert triage / suppression columns for deployments created before the triage workflow.
+    'ALTER TABLE alerts ADD COLUMN IF NOT EXISTS suppressed_until TIMESTAMPTZ',
+    'ALTER TABLE alerts ADD COLUMN IF NOT EXISTS suppressed_reason TEXT',
     // The default tenant is created before old rows are backfilled.
     "INSERT INTO tenants (name, slug) VALUES ('Default', 'default') ON CONFLICT (slug) DO NOTHING",
     "UPDATE alerts SET tenant_id = (SELECT id FROM tenants WHERE slug = 'default') WHERE tenant_id IS NULL",
@@ -587,6 +619,9 @@ async function createSchema(db) {
     'CREATE INDEX IF NOT EXISTS idx_vendors_tenant ON vendors(tenant_id)',
     'CREATE INDEX IF NOT EXISTS idx_hunt_queries_tenant ON hunt_queries(tenant_id)',
     'CREATE INDEX IF NOT EXISTS idx_osint_findings_tenant ON osint_findings(tenant_id)',
+    'CREATE INDEX IF NOT EXISTS idx_alerts_suppressed_until ON alerts(suppressed_until)',
+    'CREATE INDEX IF NOT EXISTS idx_alert_handoffs_tenant_created ON alert_handoffs(tenant_id, created_at DESC)',
+    'CREATE INDEX IF NOT EXISTS idx_alert_handoffs_tenant_status ON alert_handoffs(tenant_id, status)',
     'CREATE UNIQUE INDEX IF NOT EXISTS unique_users_oidc ON users(tenant_id, oidc_issuer, oidc_subject) WHERE oidc_issuer IS NOT NULL AND oidc_subject IS NOT NULL'
   ];
 

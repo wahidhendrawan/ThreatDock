@@ -5,7 +5,9 @@ const ENCRYPTED_PREFIX = 'enc:v1:';
 const LEGACY_FALLBACK_KEY = 'threatdock-local-settings-key-change-in-production';
 
 function isSecretKey(key) {
-  return /API_KEY|TOKEN|SECRET|WEBHOOK_URL|PASSWORD/i.test(key);
+  // HANDOFF_URL covers the GolekThreat / Forensis handoff endpoints, which may
+  // embed a per-tenant token in the path even when no separate token is used.
+  return /API_KEY|TOKEN|SECRET|WEBHOOK_URL|HANDOFF_URL|PASSWORD/i.test(key);
 }
 
 function deriveKey(material) {

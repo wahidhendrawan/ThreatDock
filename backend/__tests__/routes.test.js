@@ -30,6 +30,8 @@ describe('Middleware files', () => {
 describe('Pure service modules (no ESM deps)', () => {
   test.each([
     '../services/intelligence',
+    '../services/triage',
+    '../services/handoff',
     '../services/notifications',
     '../services/settingsStore',
     '../services/queue',
@@ -59,6 +61,14 @@ describe('Route authorization boundaries', () => {
     ['settings.js', "router.put('/', requireRole('admin')"],
     ['alerts.js', "router.get('/', requireRole('viewer')"],
     ['alerts.js', "router.patch('/:id', requireRole('editor')"],
+    ['alerts.js', "router.get('/export', requireRole('viewer')"],
+    ['alerts.js', "router.get('/fatigue', requireRole('viewer')"],
+    ['alerts.js', "router.get('/groups', requireRole('viewer')"],
+    ['alerts.js', "router.post('/triage', requireRole('editor')"],
+    ['alerts.js', "router.post('/handoff', requireRole('editor')"],
+    ['alerts.js', "router.get('/handoffs', requireRole('viewer')"],
+    ['alerts.js', "router.get('/handoffs/:id', requireRole('viewer')"],
+    ['alerts.js', "router.post('/handoffs/:id/retry', requireRole('editor')"],
     ['assets.js', "router.post('/', requireRole('editor')"],
     ['assets.js', "router.delete('/:id', requireRole('admin')"],
     ['users.js', "router.get('/', requireRole('admin')"],
