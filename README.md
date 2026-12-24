@@ -113,7 +113,7 @@ Run the entire stack using Docker:
 docker compose up -d --build
 ```
 
-PostgreSQL data is persisted on the host at `./data/postgres`. To override the default database credentials, set `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` before starting.
+PostgreSQL data is persisted on the host at `./data/postgres` (in a major-version directory such as `./data/postgres/19/docker`). To override the default database credentials, set `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` before starting. Upgrading from an older PostgreSQL major version requires migrating the existing cluster (for example with `pg_upgrade`) before starting the new image.
 
 ### 4. Access
 - **Dashboard**: `http://localhost:3000` / `https://frontend.threatdock.orb.local`

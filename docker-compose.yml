@@ -6,7 +6,9 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-threatdock}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set, see .env.example}
     volumes:
-      - ./data/postgres:/var/lib/postgresql/data
+      # Postgres 18+ images keep PGDATA under /var/lib/postgresql/<major>/docker
+      # (PGDATA=/var/lib/postgresql/19/docker here), so mount the parent directory.
+      - ./data/postgres:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 10s
