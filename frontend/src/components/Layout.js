@@ -3,12 +3,13 @@ import { NavLink, Outlet } from 'react-router-dom';
 import { 
   ShieldAlert, LayoutDashboard, Search, Globe, 
   Activity, Brain, Crosshair, TrendingUp, 
-  Network, Lock, Eye, Building2, Settings, LogOut, Sun, Moon, HeartPulse
+  Network, Lock, Eye, Building2, Settings, LogOut, Sun, Moon, HeartPulse, ListChecks
 } from 'lucide-react';
 
 const navItems = [
   { path: '/', label: 'Command Center', icon: <LayoutDashboard size={20} /> },
   { path: '/alerts', label: 'Security Alerts', icon: <ShieldAlert size={20} /> },
+  { path: '/triage', label: 'Triage & Handoff', icon: <ListChecks size={20} /> },
   { path: '/hunting', label: 'Threat Hunting', icon: <Search size={20} /> },
   { path: '/operations', label: 'Intel Operations', icon: <Network size={20} /> },
   { path: '/assets', label: 'External Asset Discovery', icon: <Globe size={20} /> },

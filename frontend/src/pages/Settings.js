@@ -839,6 +839,65 @@ export default function Settings({ authData }) {
               </span>
             </div>
 
+            <div style={{ borderTop: '1px solid var(--border-color)', margin: '0.5rem 0 1rem', paddingTop: '1rem' }}>
+              <h3 style={{ fontSize: '0.95rem', marginBottom: '0.25rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <Shield size={17} /> Case Handoff Webhooks
+              </h3>
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.78rem', marginBottom: '1rem' }}>
+                Destinations for the Triage &amp; Handoff page. URLs must be HTTPS on port 443 and their hostname must be listed in
+                <code style={{ margin: '0 0.25rem' }}>OUTBOUND_ALLOWED_HOSTS</code>; loopback and private addresses are refused.
+                A stored value takes precedence over the corresponding environment variable.
+              </p>
+              <ApiKeyField
+                label="GolekThreat handoff URL"
+                description="Receiver endpoint for GolekThreat case handoffs (GOLEKTHREAT_HANDOFF_URL)."
+                settingKey="GOLEKTHREAT_HANDOFF_URL"
+                placeholder="https://golekthreat.example.com/handoff"
+                value={settings.GOLEKTHREAT_HANDOFF_URL}
+                onChange={(e) => setSettings({ ...settings, GOLEKTHREAT_HANDOFF_URL: e.target.value })}
+              />
+              <ApiKeyField
+                label="GolekThreat handoff bearer token"
+                description="Optional Authorization: Bearer token sent with GolekThreat handoffs (GOLEKTHREAT_HANDOFF_TOKEN)."
+                settingKey="GOLEKTHREAT_HANDOFF_TOKEN"
+                placeholder="Optional token"
+                value={settings.GOLEKTHREAT_HANDOFF_TOKEN}
+                onChange={(e) => setSettings({ ...settings, GOLEKTHREAT_HANDOFF_TOKEN: e.target.value })}
+              />
+              <ApiKeyField
+                label="Forensis handoff URL"
+                description="Receiver endpoint for Forensis case handoffs (FORENSIS_HANDOFF_URL)."
+                settingKey="FORENSIS_HANDOFF_URL"
+                placeholder="https://forensis.example.com/handoff"
+                value={settings.FORENSIS_HANDOFF_URL}
+                onChange={(e) => setSettings({ ...settings, FORENSIS_HANDOFF_URL: e.target.value })}
+              />
+              <ApiKeyField
+                label="Forensis handoff bearer token"
+                description="Optional Authorization: Bearer token sent with Forensis handoffs (FORENSIS_HANDOFF_TOKEN)."
+                settingKey="FORENSIS_HANDOFF_TOKEN"
+                placeholder="Optional token"
+                value={settings.FORENSIS_HANDOFF_TOKEN}
+                onChange={(e) => setSettings({ ...settings, FORENSIS_HANDOFF_TOKEN: e.target.value })}
+              />
+              <ApiKeyField
+                label="Generic handoff webhook URL"
+                description="Receiver endpoint for the generic destination (HANDOFF_WEBHOOK_URL)."
+                settingKey="HANDOFF_WEBHOOK_URL"
+                placeholder="https://automation.example.com/handoff"
+                value={settings.HANDOFF_WEBHOOK_URL}
+                onChange={(e) => setSettings({ ...settings, HANDOFF_WEBHOOK_URL: e.target.value })}
+              />
+              <ApiKeyField
+                label="Generic handoff bearer token"
+                description="Optional Authorization: Bearer token sent with generic webhook handoffs (HANDOFF_WEBHOOK_TOKEN)."
+                settingKey="HANDOFF_WEBHOOK_TOKEN"
+                placeholder="Optional token"
+                value={settings.HANDOFF_WEBHOOK_TOKEN}
+                onChange={(e) => setSettings({ ...settings, HANDOFF_WEBHOOK_TOKEN: e.target.value })}
+              />
+            </div>
+
             <div className="form-group" style={{ marginBottom: '1.25rem' }}>
               <label className="form-label">Notification Threshold</label>
               <select

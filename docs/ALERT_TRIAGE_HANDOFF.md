@@ -400,7 +400,37 @@ logs is unchanged; handoff records are not pruned by this increment.
 
 ---
 
-## 7. Tests
+## 7. Web UI
+
+The **Triage & Handoff** page (`/triage`, sidebar entry "Triage & Handoff")
+exposes the triage API in the browser. It is available to every authenticated
+role; when the session's highest role is `viewer` the mutating controls are
+disabled and explained in the page, while the API continues to enforce `editor`
+for every write. Components live in `frontend/src/components/triage/` and the
+shared API/payload helpers in `frontend/src/lib/triageApi.js`.
+
+| Area | What it does | API |
+| --- | --- | --- |
+| Alert Fatigue | KPI strip (actionable backlog, snoozed, unassigned actionable, SLA overdue, SLA due within 24h, oldest actionable age) plus severity, priority, aging, noisiest-source, assignee and status breakdowns. Truncated analysis windows are flagged. | `GET /api/alerts/fatigue` |
+| Triage Queue | Filter and search alerts, select alerts (including across pages), then apply status, priority, assignee/unassign, SLA (or clear), tags, attack phase, case summary and a snooze window/clear in one request. The page shows the active target and reports updated/skipped counts. | `GET /api/alerts`, `POST /api/alerts/triage` |
+| Duplicate Clusters | Scope (active/all), minimum cluster size, singleton toggle and search; expand a cluster to inspect member alerts; "Triage cluster" sends `group_key`, while "Hand off" opens the handoff form with that cluster preselected. | `GET /api/alerts/groups`, `POST /api/alerts/triage`, `POST /api/alerts/handoff` |
+| Export | Builds an export with format (`security-findings`, `json` or `csv`), limit and list filters, downloads the file in the browser and reports the `X-ThreatDock-Export-Count` / `X-ThreatDock-Export-Truncated` metadata and filename. | `GET /api/alerts/export` |
+| Case Handoff | Creates a handoff from selected alerts, a duplicate cluster or matching filters; choose destination, case title and notes; shows the case key, delivery state, bundle summary and a bundle download. | `POST /api/alerts/handoff` |
+| Handoff History | Filter by status or destination, inspect a recorded handoff's envelope and bundle summary, download the bundle and retry failed or recorded deliveries (once a destination webhook is configured). Delivered handoffs are not retryable. | `GET /api/alerts/handoffs`, `GET /api/alerts/handoffs/{id}`, `POST /api/alerts/handoffs/{id}/retry` |
+
+Per-alert snoozing is also available from the expanded alert panel on **Security
+Alerts** (`/alerts`): choose an expiry (with `+24h` / `+3d` / `+7d` shortcuts),
+enter the required reason and save, or clear an active suppression. Snoozed
+alerts show a "Snoozed" badge in the alert row.
+
+Handoff webhook URLs and bearer tokens for GolekThreat, Forensis and the generic
+destination are configured under **Settings → Notifications → Case Handoff
+Webhooks**. The values are encrypted at rest and masked in `GET /api/settings`;
+the HTTPS and `OUTBOUND_ALLOWED_HOSTS` rules above still apply. Saving settings
+requires an admin role, while creating and retrying handoffs requires an editor
+role.
+
+## 8. Tests
 
 ```bash
 cd backend
@@ -423,14 +453,21 @@ The HTTP tests use `backend/test-helpers/fakeDb.js`, an in-memory database fake
 that understands only the SQL emitted by the alert routes; unsupported SQL
 throws so route changes cannot silently bypass coverage.
 
+The frontend suite (`cd frontend && CI=true npm run test:ci`) covers the triage
+helpers, per-alert suppression in the alert list, and the Triage & Handoff
+workspace (bulk triage by alert or cluster, export metadata, handoff
+creation/detail/retry and viewer read-only behaviour). CI runs this suite and a
+production frontend build in addition to the backend tests.
+
 ---
 
-## 8. Known limitations and follow-ups
+## 9. Known limitations and follow-ups
 
-- **No dedicated triage UI yet.** The endpoints are documented in Swagger
-  (`/api/docs`) and this guide; the existing alert page still exposes only the
-  previous per-alert fields. A follow-up should surface suppression, cluster
-  triage and a handoff button in the UI.
+- **UI scale.** The triage queue is server-paginated at 100 alerts per page and
+  bulk triage/handoff accept at most 500 alerts per request, so very large
+  selections should use filters or cluster handoff. The handoff detail view
+  shows the bundle summary and offers the bundle download rather than rendering
+  the full envelope inline.
 - **Dedupe is deterministic, not fuzzy.** Alerts are grouped by CVE, GHSA, exact
   normalised title (≥ 32 characters) or themselves. Paraphrased headlines and
   indicators other than CVE/GHSA are not merged.

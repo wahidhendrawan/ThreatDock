@@ -20,6 +20,7 @@ ThreatDock is a professional-grade security alert aggregator and threat intellig
 | **IntelOperations** | Live source-health pulse with animated indicators, manual fetch controls, ingestion history log, and IOC registry with export controls |
 | **Asset Management** | Full inventory with CVE mapping, vendor risk scoring, indicator correlation, and per-asset threat details |
 | **Alert Details** | Deep-dive view with severity badge, MITRE ATT&CK distribution, cross-source correlation graph, case ownership, SLA tracking, and audit trail |
+| **Triage & Handoff** | Alert-fatigue KPIs, bulk triage queue with snooze/suppression, duplicate clusters, security-findings/JSON/CSV export, and case handoff trail with retry |
 | **Settings** | UI-driven API key management (25+ integrations) with active validation badges, notification webhook config (Slack, Teams, Telegram, n8n), and threshold customization |
 | **Correlations** | Visual relationship mapping between alerts, indicators, assets, and vendors — unified threat context in one view |
 
@@ -200,6 +201,13 @@ Handoff webhooks are HTTPS-only and must be allowlisted through
 See [docs/ALERT_TRIAGE_HANDOFF.md](docs/ALERT_TRIAGE_HANDOFF.md) for the full
 contract, mapping tables, metric definitions and limitations.
 
+The same workflow is available in the UI: open **Triage & Handoff** in the sidebar
+to review fatigue metrics, bulk-triage selected alerts or an entire duplicate
+cluster, snooze alerts with a required reason, export a bundle and create or
+retry a case handoff. Per-alert snoozing lives in the expanded alert panel on
+**Security Alerts**, and handoff webhook URLs/tokens are configured under
+**Settings → Notifications → Case Handoff Webhooks**.
+
 ---
 
 ## 📊 Supported Integrations
@@ -284,6 +292,12 @@ cd frontend
 CI=true npm run test:ci
 ```
 
+The suite covers authentication, filters, alert-list triage and suppression,
+settings, and the Triage & Handoff workspace (fatigue metrics, bulk triage by
+alert or cluster, export metadata, handoff creation/detail/retry and viewer
+read-only controls). CI runs these unit tests and a production frontend build
+alongside the backend suite.
+
 ### Browser E2E Tests
 Start the Docker Compose stack first, then run Playwright against the frontend proxy. The authenticated scenario requires the seeded administrator credentials.
 
@@ -297,7 +311,7 @@ E2E_PASSWORD="$AUTH_PASSWORD" \
 npm run test:e2e
 ```
 
-The suite verifies liveness (including a correlation ID response header), the local login form, self-hosted Swagger UI/OpenAPI, authenticated dashboard access, and the Settings route.
+The suite verifies liveness (including a correlation ID response header), the local login form, self-hosted Swagger UI/OpenAPI, authenticated dashboard access, the Settings route, and the authenticated Triage & Handoff workspace.
 
 ### Performance Baseline
 The portable Node.js benchmark exercises public read endpoints and, when `PERF_AUTH_TOKEN` is supplied, protected read endpoints. It reports P50/P95 latency and error rate as JSON. The default acceptance thresholds are **P95 < 500 ms** and **error rate < 1%**; set `PERF_ENFORCE_THRESHOLDS=true` to return a non-zero exit status when either is exceeded.

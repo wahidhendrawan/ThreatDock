@@ -12,6 +12,7 @@ import {
   BrandExposure, ThirdPartyRisk, IntelOperations, DnsImpersonation, SystemStatus
 } from './pages/Modules';
 import Settings from './pages/Settings';
+import TriagePage from './components/triage/TriagePage';
 
 const API_BASE = '';
 const ALERT_BACKED_ROUTES = new Set([
@@ -283,7 +284,7 @@ function AppContent() {
   const handleAlertUpdate = (id, patch) => {
     const headers = { 'Content-Type': 'application/json', ...getAuthHeaders(authData) };
 
-    fetch(`${API_BASE}/api/alerts/${id}`, {
+    return fetch(`${API_BASE}/api/alerts/${id}`, {
       method: 'PATCH',
       headers,
       body: JSON.stringify(patch)
@@ -294,8 +295,12 @@ function AppContent() {
       })
       .then(updated => {
         setAlerts(prev => prev.map(a => (a.id === id ? { ...a, ...updated } : a)));
+        return updated;
       })
-      .catch(console.error);
+      .catch((err) => {
+        console.error(err);
+        return null;
+      });
   };
 
   const handleLogin = (e) => {
@@ -558,6 +563,7 @@ function AppContent() {
       <Routes>
         <Route path="/" element={<Dashboard alerts={filteredAlerts} authData={authData} />} />
         <Route path="/alerts" element={<AlertsPage alerts={filteredAlerts} total={totalAlerts} page={page} onPageChange={setPage} filters={filtersProps} authData={authData} handlers={{ handleStatusChange, handleAlertUpdate }} />} />
+        <Route path="/triage" element={<TriagePage authData={authData} />} />
         <Route path="/hunting" element={<ThreatHunting authData={authData} />} />
         <Route path="/operations" element={<IntelOperations authData={authData} />} />
         <Route path="/status" element={<SystemStatus authData={authData} />} />

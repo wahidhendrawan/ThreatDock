@@ -2,9 +2,18 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { 
   ChevronDown, ChevronUp, MessageSquare, Save, 
   ExternalLink, Clock, User, ShieldAlert, 
-  Tag, Info, AlertCircle, Bookmark, Trash2
+  Tag, Info, AlertCircle, Bookmark, Trash2, BellOff
 } from 'lucide-react';
 import PaginationControls, { usePagination } from './PaginationControls';
+import { Notice } from './triage/TriageUi';
+import {
+  buildSuppressionPatch,
+  canEditAlerts,
+  defaultSuppressionInput,
+  formatDateTime as formatExpiry,
+  isAlertSuppressed,
+  toDateTimeLocal
+} from '../lib/triageApi';
 
 function getAuthHeaders(authData) {
   if (authData?.token) return { Authorization: `Bearer ${authData.token}` };
@@ -23,10 +32,13 @@ function parseTags(tags) {
 
 function AlertList({ alerts, authData, onStatusChange, onAlertUpdate }) {
   const pagination = usePagination(alerts || [], 100);
+  const editable = canEditAlerts(authData);
   const [expandedId, setExpandedId] = useState(null);
   const [commentsByAlert, setCommentsByAlert] = useState({});
   const [commentDrafts, setCommentDrafts] = useState({});
   const [localEdits, setLocalEdits] = useState({});
+  const [suppressDrafts, setSuppressDrafts] = useState({});
+  const [suppressErrors, setSuppressErrors] = useState({});
   const [users, setUsers] = useState([]);
 
   useEffect(() => {
@@ -71,11 +83,84 @@ function AlertList({ alerts, authData, onStatusChange, onAlertUpdate }) {
   const toggleExpanded = (alertId) => {
     const nextId = expandedId === alertId ? null : alertId;
     setExpandedId(nextId);
-    if (nextId) loadComments(nextId);
+    if (nextId) {
+      loadComments(nextId);
+      const target = (alerts || []).find(alert => alert.id === alertId);
+      if (target) {
+        setSuppressDrafts(prev => {
+          if (prev[alertId]) return prev;
+          return {
+            ...prev,
+            [alertId]: {
+              until: isAlertSuppressed(target) ? toDateTimeLocal(target.suppressed_until) : defaultSuppressionInput(24),
+              reason: target.suppressed_reason || ''
+            }
+          };
+        });
+      }
+    }
   };
 
   const updateAlert = (alert, patch) => {
-    if (onAlertUpdate) onAlertUpdate(alert.id, patch);
+    if (onAlertUpdate) return onAlertUpdate(alert.id, patch);
+    return Promise.resolve(undefined);
+  };
+
+  const suppressionDraft = (alert) => suppressDrafts[alert.id] || {
+    until: isAlertSuppressed(alert) ? toDateTimeLocal(alert.suppressed_until) : defaultSuppressionInput(24),
+    reason: alert.suppressed_reason || ''
+  };
+
+  const updateSuppressDraft = (alertId, patch) => {
+    setSuppressDrafts(prev => {
+      const current = prev[alertId] || { until: defaultSuppressionInput(24), reason: '' };
+      return { ...prev, [alertId]: { ...current, ...patch } };
+    });
+    setSuppressErrors(prev => ({ ...prev, [alertId]: '' }));
+  };
+
+  const handleSuppress = async (alert) => {
+    const draft = suppressionDraft(alert);
+    const built = buildSuppressionPatch({ until: draft.until, reason: draft.reason });
+    if (!built.valid) {
+      setSuppressErrors(prev => ({ ...prev, [alert.id]: built.errors.join(' ') }));
+      return;
+    }
+    let updated = null;
+    try {
+      updated = await updateAlert(alert, built.payload);
+    } catch {
+      updated = null;
+    }
+    if (updated === null) {
+      setSuppressErrors(prev => ({ ...prev, [alert.id]: 'Could not update suppression. Check that you have an editor role and try again.' }));
+      return;
+    }
+    setSuppressErrors(prev => ({ ...prev, [alert.id]: '' }));
+    if (updated) {
+      setSuppressDrafts(prev => ({
+        ...prev,
+        [alert.id]: {
+          until: toDateTimeLocal(updated.suppressed_until) || defaultSuppressionInput(24),
+          reason: updated.suppressed_reason || ''
+        }
+      }));
+    }
+  };
+
+  const handleClearSuppression = async (alert) => {
+    let updated = null;
+    try {
+      updated = await updateAlert(alert, { suppress: false });
+    } catch {
+      updated = null;
+    }
+    if (updated === null) {
+      setSuppressErrors(prev => ({ ...prev, [alert.id]: 'Could not clear suppression. Check that you have an editor role and try again.' }));
+      return;
+    }
+    setSuppressErrors(prev => ({ ...prev, [alert.id]: '' }));
+    setSuppressDrafts(prev => ({ ...prev, [alert.id]: { until: defaultSuppressionInput(24), reason: '' } }));
   };
 
   const handleStatus = (alert, status) => {
@@ -158,6 +243,7 @@ function AlertList({ alerts, authData, onStatusChange, onAlertUpdate }) {
           {pagination.pagedItems.map(alert => {
             const tags = parseTags(alert.tags);
             const isExpanded = expandedId === alert.id;
+            const suppressed = isAlertSuppressed(alert);
             const priorityClass = `priority-${alert.priority || 'P3'}`;
             const statusClass = `status-${(alert.status || 'Open').replace(' ', '-')}`;
 
@@ -221,6 +307,15 @@ function AlertList({ alerts, authData, onStatusChange, onAlertUpdate }) {
                         <div style={{ height: '10px', width: '1px', background: 'var(--border-color)' }}></div>
                         <span style={{ fontSize: '0.7rem', color: 'var(--accent)', fontWeight: 600 }}>{alert.attack_phase || 'Initial Analysis'}</span>
                         {tags.map(tag => <span key={tag} className="mini-badge" style={{ fontSize: '0.65rem' }}>{tag}</span>)}
+                        {suppressed && (
+                          <span
+                            className="mini-badge"
+                            style={{ fontSize: '0.65rem', color: '#fbbf24', borderColor: 'rgba(245, 158, 11, 0.4)' }}
+                            title={`Snoozed until ${formatExpiry(alert.suppressed_until)}${alert.suppressed_reason ? ` — ${alert.suppressed_reason}` : ''}`}
+                          >
+                            <BellOff size={10} style={{ marginRight: '0.2rem' }} /> Snoozed
+                          </span>
+                        )}
                       </div>
                     </div>
                   </td>
@@ -235,6 +330,13 @@ function AlertList({ alerts, authData, onStatusChange, onAlertUpdate }) {
                   <tr onClick={e => e.stopPropagation()}>
                     <td colSpan="8" style={{ background: 'rgba(59, 130, 246, 0.02)', padding: '0' }}>
                       <div className="case-panel" style={{ padding: '1.5rem 2rem', borderTop: '1px solid var(--border-color)', borderBottom: '1px solid var(--border-color)' }}>
+                        {!editable && (
+                          <div style={{ gridColumn: '1 / -1' }}>
+                            <Notice type="info">
+                              Your role can view this alert read-only; editing case fields, comments and suppression requires an editor role.
+                            </Notice>
+                          </div>
+                        )}
                         <div className="card" style={{ gridColumn: 'span 1', background: 'rgba(0,0,0,0.1)' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem', color: 'var(--primary-color)' }}>
                             <Bookmark size={16} />
@@ -247,6 +349,7 @@ function AlertList({ alerts, authData, onStatusChange, onAlertUpdate }) {
                               <select
                                 className="form-select"
                                 value={alert.priority || 'P3'}
+                                disabled={!editable}
                                 onChange={e => updateAlert(alert, { priority: e.target.value })}
                               >
                                 <option value="P1">P1 - Critical (Immediate Action)</option>
@@ -262,6 +365,7 @@ function AlertList({ alerts, authData, onStatusChange, onAlertUpdate }) {
                                 id={`alert-${alert.id}-status`}
                                 className="form-select"
                                 value={alert.status || 'Open'}
+                                disabled={!editable}
                                 onChange={e => handleStatus(alert, e.target.value)}
                               >
                                 <option value="Open">Open</option>
@@ -277,6 +381,7 @@ function AlertList({ alerts, authData, onStatusChange, onAlertUpdate }) {
                               <select
                                 className="form-select"
                                 value={alert.assignee || ''}
+                                disabled={!editable}
                                 onChange={e => updateAlert(alert, { assignee: e.target.value })}
                               >
                                 <option value="">Unassigned</option>
@@ -292,6 +397,7 @@ function AlertList({ alerts, authData, onStatusChange, onAlertUpdate }) {
                                 className="form-input"
                                 type="date"
                                 defaultValue={alert.sla_due ? String(alert.sla_due).slice(0, 10) : ''}
+                                disabled={!editable}
                                 onChange={e => updateAlert(alert, { sla_due: e.target.value })}
                               />
                             </div>
@@ -312,6 +418,7 @@ function AlertList({ alerts, authData, onStatusChange, onAlertUpdate }) {
                                 rows="4"
                                 style={{ resize: 'vertical' }}
                                 defaultValue={alert.case_summary || ''}
+                                disabled={!editable}
                                 onChange={e => setLocalEdits(prev => ({ ...prev, [`${alert.id}:case_summary`]: e.target.value }))}
                                 onBlur={() => saveLocalEdit(alert, 'case_summary')}
                                 placeholder="Describe findings, impact assessment, and remediation steps taken..."
@@ -324,6 +431,7 @@ function AlertList({ alerts, authData, onStatusChange, onAlertUpdate }) {
                                 <input
                                   className="form-input"
                                   defaultValue={tags.join(', ')}
+                                  disabled={!editable}
                                   onChange={e => setLocalEdits(prev => ({ ...prev, [`${alert.id}:tags`]: e.target.value }))}
                                   onBlur={() => saveLocalEdit(alert, 'tags')}
                                   placeholder="cve-match, production, priority-patch"
@@ -334,6 +442,7 @@ function AlertList({ alerts, authData, onStatusChange, onAlertUpdate }) {
                                 <select
                                   className="form-select"
                                   value={alert.attack_phase || 'Unknown'}
+                                  disabled={!editable}
                                   onChange={e => updateAlert(alert, { attack_phase: e.target.value })}
                                 >
                                   <option value="Unknown">Unknown Phase</option>
@@ -378,6 +487,7 @@ function AlertList({ alerts, authData, onStatusChange, onAlertUpdate }) {
                                         <button 
                                           className="icon-button" 
                                           style={{ padding: '0.1rem', color: 'var(--danger)', opacity: 0.4 }}
+                                          disabled={!editable}
                                           onClick={() => deleteComment(alert.id, comment.id)}
                                           title="Delete update"
                                         >
@@ -397,14 +507,110 @@ function AlertList({ alerts, authData, onStatusChange, onAlertUpdate }) {
                               className="form-input"
                               style={{ flex: 1 }}
                               value={commentDrafts[alert.id] || ''}
+                              disabled={!editable}
                               onChange={e => setCommentDrafts(prev => ({ ...prev, [alert.id]: e.target.value }))}
                               placeholder="Type investigation note or activity update..."
                               onKeyDown={e => e.key === 'Enter' && postComment(alert)}
                             />
-                            <button type="button" className="btn btn-primary" onClick={() => postComment(alert)}>
+                            <button type="button" className="btn btn-primary" onClick={() => postComment(alert)} disabled={!editable}>
                               Add Update
                             </button>
                           </div>
+                        </div>
+
+                        <div className="card" style={{ gridColumn: '1 / -1', background: 'rgba(0,0,0,0.1)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.85rem' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--primary-color)' }}>
+                              <BellOff size={16} />
+                              <h3 style={{ fontSize: '0.85rem', fontWeight: 700, textTransform: 'uppercase' }}>Snooze / Suppression</h3>
+                            </div>
+                            {suppressed && (
+                              <span className="mini-badge" style={{ color: '#fbbf24', borderColor: 'rgba(245, 158, 11, 0.4)' }}>
+                                Snoozed until {formatExpiry(alert.suppressed_until)}
+                              </span>
+                            )}
+                          </div>
+
+                          {suppressed ? (
+                            <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '0.75rem' }}>
+                              Excluded from the actionable backlog, aging and SLA counters until{' '}
+                              <strong style={{ color: 'var(--text-main)' }}>{formatExpiry(alert.suppressed_until)}</strong>.
+                              {' '}Reason: <span style={{ color: 'var(--text-main)' }}>{alert.suppressed_reason || 'none recorded'}</span>.
+                            </p>
+                          ) : (
+                            <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '0.75rem' }}>
+                              Not snoozed. A suppressed alert stays active but drops out of the actionable backlog, aging and SLA counters.
+                            </p>
+                          )}
+
+                          {editable ? (
+                            <>
+                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.75rem' }}>
+                                <div className="form-group">
+                                  <label className="form-label" htmlFor={`suppress-until-${alert.id}`}>Suppression expires at</label>
+                                  <input
+                                    id={`suppress-until-${alert.id}`}
+                                    className="form-input"
+                                    type="datetime-local"
+                                    value={suppressionDraft(alert).until}
+                                    onChange={e => updateSuppressDraft(alert.id, { until: e.target.value })}
+                                  />
+                                </div>
+                                <div className="form-group">
+                                  <label className="form-label" htmlFor={`suppress-reason-${alert.id}`}>Suppression reason</label>
+                                  <input
+                                    id={`suppress-reason-${alert.id}`}
+                                    className="form-input"
+                                    type="text"
+                                    maxLength={500}
+                                    placeholder="Why is this alert being snoozed?"
+                                    value={suppressionDraft(alert).reason}
+                                    onChange={e => updateSuppressDraft(alert.id, { reason: e.target.value })}
+                                  />
+                                </div>
+                              </div>
+
+                              {suppressErrors[alert.id] && (
+                                <div style={{ marginTop: '0.65rem' }}>
+                                  <Notice type="error">{suppressErrors[alert.id]}</Notice>
+                                </div>
+                              )}
+
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.65rem', flexWrap: 'wrap', marginTop: '0.75rem' }}>
+                                <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                                  <span style={{ fontSize: '0.7rem', color: 'var(--text-dark)' }}>Expire in:</span>
+                                  {[{ label: '+24h', hours: 24 }, { label: '+3d', hours: 72 }, { label: '+7d', hours: 168 }].map(option => (
+                                    <button
+                                      key={option.label}
+                                      type="button"
+                                      className="btn btn-outline"
+                                      onClick={() => updateSuppressDraft(alert.id, { until: defaultSuppressionInput(option.hours) })}
+                                      style={{ padding: '0.22rem 0.5rem', fontSize: '0.68rem' }}
+                                    >
+                                      {option.label}
+                                    </button>
+                                  ))}
+                                </div>
+                                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                  {suppressed && (
+                                    <button type="button" className="btn btn-outline" onClick={() => handleClearSuppression(alert)}>
+                                      Clear suppression
+                                    </button>
+                                  )}
+                                  <button type="button" className="btn btn-primary" onClick={() => handleSuppress(alert)}>
+                                    <BellOff size={14} /> {suppressed ? 'Update suppression' : 'Snooze alert'}
+                                  </button>
+                                </div>
+                              </div>
+                              <p style={{ fontSize: '0.68rem', color: 'var(--text-dark)', marginTop: '0.55rem' }}>
+                                A reason is required; the expiry must be in the future and within 366 days. Moving the alert to a terminal status clears suppression automatically.
+                              </p>
+                            </>
+                          ) : (
+                            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                              Changing suppression requires an editor role.
+                            </p>
+                          )}
                         </div>
 
                         <div style={{ gridColumn: '1 / -1', marginTop: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -431,4 +637,3 @@ function AlertList({ alerts, authData, onStatusChange, onAlertUpdate }) {
 }
 
 export default AlertList;
-
