@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/wahidhendrawan/security-findings/main/schema/bundle.schema.json",
+  "title": "Security Findings Bundle",
+  "description": "Envelope produced by the v0.1 adapters: a collection of findings plus the evidence records they reference, a summary counter, and tool-specific run metadata. The finding and evidence records themselves are validated by finding.schema.json and evidence.schema.json. Referential integrity (every evidence id exists, every finding id is unique, summary counters match) is verified by scripts/validate.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "source",
+    "findings",
+    "evidence",
+    "summary"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1",
+      "description": "Version of the shared finding/evidence format this bundle follows."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 timestamp of when the bundle was produced. For PagerWesi this is the adapter time; for KalaScan it is the scan timestamp recorded in the report."
+    },
+    "source": {
+      "$ref": "finding.schema.json#/$defs/source",
+      "description": "Tool that produced the findings in this bundle."
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "finding.schema.json"
+      },
+      "description": "Findings in the order the adapter emitted them."
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "$ref": "evidence.schema.json"
+      },
+      "description": "Evidence records referenced by the findings."
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total", "by_status", "by_severity"],
+      "description": "Counters over the findings in this bundle. Every bucket is present, including zero counts, so consumers can sum fixed keys.",
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of findings in the bundle."
+        },
+        "by_status": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "open",
+            "triaged",
+            "in_progress",
+            "resolved",
+            "accepted",
+            "false_positive"
+          ],
+          "properties": {
+            "open": { "type": "integer", "minimum": 0 },
+            "triaged": { "type": "integer", "minimum": 0 },
+            "in_progress": { "type": "integer", "minimum": 0 },
+            "resolved": { "type": "integer", "minimum": 0 },
+            "accepted": { "type": "integer", "minimum": 0 },
+            "false_positive": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "by_severity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["info", "low", "medium", "high", "critical"],
+          "properties": {
+            "info": { "type": "integer", "minimum": 0 },
+            "low": { "type": "integer", "minimum": 0 },
+            "medium": { "type": "integer", "minimum": 0 },
+            "high": { "type": "integer", "minimum": 0 },
+            "critical": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "attributes": {
+      "type": "object",
+      "description": "Tool- and run-specific metadata for the bundle: original report counters, filter decisions, scan level values. Free-form on purpose."
+    }
+  }
+}

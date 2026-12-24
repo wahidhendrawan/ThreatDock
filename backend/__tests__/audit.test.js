@@ -146,5 +146,21 @@ describe('Audit Service', () => {
       expect(consoleErrorSpy).toHaveBeenCalled();
       consoleErrorSpy.mockRestore();
     });
+
+    it('stores entity_type and entity_id when provided', async () => {
+      await auditLog(mockDb, {
+        tenant_id: 7,
+        actor: { id: 3, email: 'analyst@example.com' },
+        event_name: 'alert_triage_updated',
+        status: 'success',
+        entity_type: 'alert',
+        entity_id: 42,
+        metadata: { alert_id: 42 }
+      });
+      expect(mockDb.run).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO audit_logs (tenant_id, entity_type, entity_id,'),
+        [7, 'alert', '42', 3, 'analyst@example.com', 'alert_triage_updated', 'success', '{"alert_id":42}']
+      );
+    });
   });
 });

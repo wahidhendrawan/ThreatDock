@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/wahidhendrawan/security-findings/main/schema/evidence.schema.json",
+  "title": "Security Evidence",
+  "description": "One piece of evidence in the shared security-findings v0.1 format. Evidence records carry the actual observation behind a finding: a code snippet, a match record, a log excerpt, a file reference, or a tool message. They are collected in the same bundle as the findings that reference them. Tool-specific details belong in metadata; unknown top-level fields are rejected.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "kind",
+    "source_tool",
+    "collected_at",
+    "summary",
+    "asset"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1",
+      "description": "Version of the shared finding/evidence format this record follows."
+    },
+    "id": {
+      "$ref": "#/$defs/id",
+      "description": "Stable identifier of the evidence record, unique inside a bundle. Findings reference it from their evidence array."
+    },
+    "finding_id": {
+      "$ref": "#/$defs/id",
+      "description": "Optional ID of the finding this evidence supports. The adapters set it so the link works in both directions."
+    },
+    "kind": {
+      "enum": [
+        "snippet",
+        "match",
+        "log",
+        "file",
+        "config",
+        "http_exchange",
+        "screenshot",
+        "artifact",
+        "command_output",
+        "scan_output",
+        "reference",
+        "other"
+      ],
+      "description": "What kind of evidence this record carries. 'snippet' is text captured from the scanned asset (source, config, log); 'match' is a scanner's match record (for example a redacted pattern hit); 'log' is a message or error produced by the tool; the remaining values cover files, configurations, HTTP exchanges, screenshots, artifacts, command output, scan output, and references."
+    },
+    "source_tool": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Tool that collected the evidence, for example PagerWesi or KalaScan."
+    },
+    "collected_at": {
+      "$ref": "#/$defs/timestamp",
+      "description": "RFC 3339 timestamp of when the evidence was observed."
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048,
+      "description": "One-line description of what the evidence shows. Always present, even when the full content is only referenced."
+    },
+    "content": {
+      "type": "string",
+      "description": "The raw evidence text: a code/log/config excerpt, a match snippet, or a tool message. Omit it when the evidence is an external artifact referenced by 'reference'."
+    },
+    "asset": {
+      "$ref": "#/$defs/asset",
+      "description": "The asset the evidence was taken from. For a file snippet this is the file; the finding's asset may be the enclosing repository or cloud resource."
+    },
+    "reference": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048,
+      "description": "Where the evidence sits, in the source tool's terms: a path with line number (src/app.py:42), a URL, an artifact name, and so on."
+    },
+    "hash": {
+      "type": "string",
+      "pattern": "^(sha256|sha512|sha1|md5):[0-9a-f]+$",
+      "description": "Content hash of 'content' as '<algorithm>:<lowercase hex>' when content is present; otherwise a hash of the referenced artifact when the tool provides one. SHA-256 is preferred."
+    },
+    "size_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Size in bytes of 'content' (UTF-8) when content is present; otherwise the size of the referenced artifact when known."
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Tool-specific evidence details: file path, line number, rule id, scan id, repository, and so on. Free-form on purpose; unknown top-level fields are rejected."
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 timestamp with a UTC offset, for example 2026-12-24T09:54:17.309275Z."
+    },
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "description": "Asset kind. Recommended values: repository, file, directory, cloud_resource, host, container, kubernetes_resource, account, package, web_application, url, network, resource, other."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "description": "Stable identifier of the asset: path, URL, ARN, account id, package name, and so on."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "description": "Optional human-readable name (for example owner/repo)."
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "description": "Optional position inside the asset, for example 'line 42' or 'src/app.py:42'."
+        }
+      }
+    }
+  }
+}

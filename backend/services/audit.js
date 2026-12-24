@@ -54,10 +54,13 @@ function extractActor(actor) {
  * @param {string} params.event_name login|logout|mfa_enable|create_user|update_user|...
  * @param {string} params.status success|failure
  * @param {object} [params.metadata] additional context (sanitized before storage)
+ * @param {string} [params.entity_type] entity kind (for example 'alert' or 'handoff')
+ * @param {string|number} [params.entity_id] entity identifier; stored so
+ *   `/api/alerts/:id/history` and other per-entity audits can find the event
  * @returns {Promise<void>}
  */
 async function auditLog(db, params) {
-  const { tenant_id, actor, event_name, status, metadata = {} } = params;
+  const { tenant_id, actor, event_name, status, metadata = {}, entity_type, entity_id } = params;
   if (!tenant_id || !event_name || !status) {
     console.error('auditLog: missing required params (tenant_id, event_name, status)');
     return;
@@ -67,11 +70,28 @@ async function auditLog(db, params) {
   const sanitizedMetadata = sanitize(metadata);
 
   try {
-    await db.run(
-      `INSERT INTO audit_logs (tenant_id, actor_sub, actor_email, event_name, status, metadata)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [tenant_id, sub, email, event_name, status, JSON.stringify(sanitizedMetadata)]
-    );
+    if (entity_type !== undefined || entity_id !== undefined) {
+      await db.run(
+        `INSERT INTO audit_logs (tenant_id, entity_type, entity_id, actor_sub, actor_email, event_name, status, metadata)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          tenant_id,
+          entity_type === undefined ? null : String(entity_type),
+          entity_id === undefined || entity_id === null ? null : String(entity_id),
+          sub,
+          email,
+          event_name,
+          status,
+          JSON.stringify(sanitizedMetadata)
+        ]
+      );
+    } else {
+      await db.run(
+        `INSERT INTO audit_logs (tenant_id, actor_sub, actor_email, event_name, status, metadata)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [tenant_id, sub, email, event_name, status, JSON.stringify(sanitizedMetadata)]
+      );
+    }
   } catch (err) {
     console.error('auditLog failed:', err.message);
   }

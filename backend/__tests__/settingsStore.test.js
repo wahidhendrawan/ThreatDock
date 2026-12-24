@@ -21,6 +21,9 @@ describe('settingsStore encryption', () => {
       expect(isSecretKey('OIDC_CLIENT_SECRET')).toBe(true);
       expect(isSecretKey('SLACK_WEBHOOK_URL')).toBe(true);
       expect(isSecretKey('AUTH_PASSWORD')).toBe(true);
+      expect(isSecretKey('GOLEKTHREAT_HANDOFF_URL')).toBe(true);
+      expect(isSecretKey('FORENSIS_HANDOFF_URL')).toBe(true);
+      expect(isSecretKey('HANDOFF_WEBHOOK_URL')).toBe(true);
     });
 
     it('treats JWT_SECRET as a secret so it is masked and encrypted', () => {

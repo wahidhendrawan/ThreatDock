@@ -164,7 +164,13 @@ async function applyRuntimeSettings() {
     'TEAMS_WEBHOOK_URL',
     'NOTIFY_THRESHOLD',
     'NOTIFICATION_RULES',
-    'RISK_WEIGHTS'
+    'RISK_WEIGHTS',
+    'GOLEKTHREAT_HANDOFF_URL',
+    'GOLEKTHREAT_HANDOFF_TOKEN',
+    'FORENSIS_HANDOFF_URL',
+    'FORENSIS_HANDOFF_TOKEN',
+    'HANDOFF_WEBHOOK_URL',
+    'HANDOFF_WEBHOOK_TOKEN'
   ];
   runtimeKeys.forEach(key => {
     if (settings[key] !== undefined) process.env[key] = settings[key];

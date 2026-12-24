@@ -88,6 +88,75 @@ jobs:
           curl -fsS http://localhost:5002/auth/config | head -c 200
           echo ""
 
+      - name: Smoke check - alert triage, export and handoff
+        run: |
+          set -euo pipefail
+          BASE=http://localhost:5002
+
+          TOKEN="$(curl -fsS -X POST "$BASE/auth/local-login" \
+            -H 'Content-Type: application/json' \
+            -d '{"username":"threatdock","password":"ci-smoke-admin-password"}' | jq -r '.access_token')"
+          test -n "$TOKEN"
+          AUTH="Authorization: Bearer $TOKEN"
+
+          # Seed one alert directly so the new SQL is exercised against Postgres.
+          docker compose exec -T postgres psql -U threatdock -d threatdock -v ON_ERROR_STOP=1 <<'SQL'
+          INSERT INTO alerts (tenant_id, source, "externalId", title, severity, date, url, status, attack_phase)
+          SELECT id, 'NVD', 'CVE-2099-0001', 'CVE-2099-0001: smoke test alert', 'Critical',
+                 '2026-12-24T00:00:00Z', 'https://nvd.nist.gov/vuln/detail/CVE-2099-0001', 'Open', 'Initial Access'
+          FROM tenants WHERE slug = 'default'
+          ON CONFLICT (source, "externalId") DO NOTHING;
+          SQL
+
+          ALERT_ID="$(docker compose exec -T postgres psql -U threatdock -d threatdock -tAc \
+            "SELECT id FROM alerts WHERE source = 'NVD' AND \"externalId\" = 'CVE-2099-0001' LIMIT 1" | tr -d '[:space:]')"
+          test -n "$ALERT_ID"
+          echo "Seeded alert id $ALERT_ID"
+
+          echo "=== Export: security-findings v0.1 bundle ==="
+          curl -fsS -H "$AUTH" "$BASE/api/alerts/export?format=security-findings&search=CVE-2099-0001" \
+            | jq -e '.schema_version == "0.1" and .summary.total == 1 and (.findings | length) == 1 and (.evidence | length) == 1' >/dev/null
+
+          echo "=== Export: CSV ==="
+          curl -fsS -H "$AUTH" "$BASE/api/alerts/export?format=csv&search=CVE-2099-0001" \
+            | grep -q 'CVE-2099-0001: smoke test alert'
+
+          echo "=== Fatigue metrics ==="
+          curl -fsS -H "$AUTH" "$BASE/api/alerts/fatigue" \
+            | jq -e '.totals.active >= 1 and .totals.actionable >= 1' >/dev/null
+
+          echo "=== Duplicate groups ==="
+          curl -fsS -H "$AUTH" "$BASE/api/alerts/groups?include_singletons=true&search=CVE-2099-0001" \
+            | jq -e '.summary.analyzed == 1 and (.groups | length) == 1 and .groups[0].group_key == "cve:CVE-2099-0001"' >/dev/null
+
+          echo "=== Bulk triage ==="
+          TRIAGE_BODY="$(jq -n --argjson id "$ALERT_ID" '{alert_ids: [$id], status: "In Progress", assignee: "smoke-test", priority: "P1"}')"
+          curl -fsS -X POST -H "$AUTH" -H 'Content-Type: application/json' -d "$TRIAGE_BODY" "$BASE/api/alerts/triage" \
+            | jq -e '.updated == 1 and .alerts[0].status == "In Progress"' >/dev/null
+
+          echo "=== Suppression ==="
+          UNTIL="$(date -u -d '+2 days' +%Y-%m-%dT%H:%M:%SZ)"
+          PATCH_BODY="$(jq -n --arg until "$UNTIL" '{suppressed_until: $until, suppressed_reason: "CI smoke suppression"}')"
+          curl -fsS -X PATCH -H "$AUTH" -H 'Content-Type: application/json' -d "$PATCH_BODY" "$BASE/api/alerts/$ALERT_ID" \
+            | jq -e '.suppressed_reason == "CI smoke suppression" and .suppressed_until != null' >/dev/null
+
+          echo "=== Alert history (entity-linked audit log) ==="
+          curl -fsS -H "$AUTH" "$BASE/api/alerts/$ALERT_ID/history" \
+            | jq -e 'length >= 2' >/dev/null
+
+          echo "=== Case handoff (no webhook configured -> recorded) ==="
+          HANDOFF_BODY="$(jq -n --argjson id "$ALERT_ID" '{destination: "golekthreat", alert_ids: [$id], case_title: "CI smoke handoff"}')"
+          HANDOFF="$(curl -fsS -X POST -H "$AUTH" -H 'Content-Type: application/json' -d "$HANDOFF_BODY" "$BASE/api/alerts/handoff")"
+          HANDOFF_ID="$(echo "$HANDOFF" | jq -r '.id')"
+          echo "$HANDOFF" | jq -e '.status == "recorded" and .bundle.schema_version == "0.1" and .bundle.summary.total == 1 and .handoff.destination == "golekthreat"' >/dev/null
+
+          echo "=== Handoff list/detail and retry guard ==="
+          curl -fsS -H "$AUTH" "$BASE/api/alerts/handoffs" | jq -e 'length == 1 and .[0].status == "recorded"' >/dev/null
+          curl -fsS -H "$AUTH" "$BASE/api/alerts/handoffs/$HANDOFF_ID" | jq -e '.bundle.schema_version == "0.1" and .delivery_status == "not_configured"' >/dev/null
+          RETRY_CODE="$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$AUTH" "$BASE/api/alerts/handoffs/$HANDOFF_ID/retry")"
+          test "$RETRY_CODE" = "400"
+          echo "Alert triage, export and handoff smoke checks passed."
+
       # Match the npm major that writes the lockfiles (Dependabot, Docker images);
       # the runner's default npm 10 rejects them as out of sync.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

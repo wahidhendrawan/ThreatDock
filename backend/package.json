@@ -12,6 +12,8 @@
   "devDependencies": {
     "@babel/core": "^8.1.9",
     "@babel/preset-env": "8.1.5",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
     "jest": "^30.5.2",
     "sqlite3": "^6.0.1",
     "supertest": "7.3.2"

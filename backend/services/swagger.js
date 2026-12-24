@@ -33,7 +33,9 @@ const swaggerSpec = {
           assignee: { type: 'string' },
           priority: { type: 'string', enum: ['P1', 'P2', 'P3', 'P4'] },
           tags: { type: 'string' },
-          case_summary: { type: 'string' }
+          case_summary: { type: 'string' },
+          suppressed_until: { type: 'string', format: 'date-time', nullable: true },
+          suppressed_reason: { type: 'string', nullable: true }
         }
       },
       PaginatedResponse: {
@@ -74,7 +76,8 @@ const swaggerSpec = {
           { name: 'status', in: 'query', schema: { type: 'string' } },
           { name: 'start', in: 'query', schema: { type: 'string', format: 'date' } },
           { name: 'end', in: 'query', schema: { type: 'string', format: 'date' } },
-          { name: 'search', in: 'query', schema: { type: 'string' } }
+          { name: 'search', in: 'query', schema: { type: 'string' } },
+          { name: 'suppressed', in: 'query', schema: { type: 'string', enum: ['true', 'false'] }, description: 'Filter by an active suppression window' }
         ],
         responses: {
           '200': { description: 'List of alerts (paginated or full)', content: { 'application/json': { schema: { $ref: '#/components/schemas/PaginatedResponse' } } } },
@@ -89,9 +92,124 @@ const swaggerSpec = {
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
         requestBody: {
-          content: { 'application/json': { schema: { type: 'object', properties: { status: { type: 'string' }, assignee: { type: 'string' }, priority: { type: 'string' }, case_summary: { type: 'string' }, tags: { type: 'string' } } } } }
+          content: { 'application/json': { schema: { type: 'object', properties: { status: { type: 'string', enum: ['Open', 'In Progress', 'Resolved', 'False Positive', 'Accepted Risk'] }, assignee: { type: 'string', nullable: true }, priority: { type: 'string', enum: ['P1', 'P2', 'P3', 'P4'] }, case_summary: { type: 'string' }, tags: { type: 'array', items: { type: 'string' } }, suppressed_until: { type: 'string', format: 'date-time', nullable: true }, suppressed_reason: { type: 'string', nullable: true }, suppress: { type: 'boolean' } } } } }
         },
         responses: { '200': { description: 'Updated alert' } }
+      }
+    },
+    '/api/alerts/export': {
+      get: {
+        summary: 'Export alerts (security-findings v0.1 bundle, JSON or CSV)',
+        tags: ['Alerts'],
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'format', in: 'query', schema: { type: 'string', enum: ['security-findings', 'json', 'csv'], default: 'security-findings' } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 1000, maximum: 5000 } },
+          { name: 'severity', in: 'query', schema: { type: 'string' } },
+          { name: 'source', in: 'query', schema: { type: 'string' } },
+          { name: 'status', in: 'query', schema: { type: 'string' } },
+          { name: 'search', in: 'query', schema: { type: 'string' } },
+          { name: 'start', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'end', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'suppressed', in: 'query', schema: { type: 'string', enum: ['true', 'false'] } }
+        ],
+        responses: {
+          '200': { description: 'security-findings v0.1 bundle, alert array or CSV export' },
+          '400': { description: 'Unsupported export format' },
+          '401': { description: 'Unauthorized' }
+        }
+      }
+    },
+    '/api/alerts/fatigue': {
+      get: {
+        summary: 'Alert-fatigue and triage backlog metrics',
+        tags: ['Alerts'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'limit', in: 'query', schema: { type: 'integer', default: 20000, maximum: 20000 }, description: 'Maximum recent alerts analysed' }],
+        responses: { '200': { description: 'Active, actionable, suppressed, aging, SLA and workload counters' } }
+      }
+    },
+    '/api/alerts/groups': {
+      get: {
+        summary: 'Duplicate / correlation clusters for bulk triage',
+        tags: ['Alerts'],
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'scope', in: 'query', schema: { type: 'string', enum: ['active', 'all'], default: 'active' } },
+          { name: 'include_singletons', in: 'query', schema: { type: 'boolean', default: false } },
+          { name: 'min_size', in: 'query', schema: { type: 'integer', default: 2 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 5000, maximum: 5000 } }
+        ],
+        responses: { '200': { description: 'Clusters keyed by CVE, GHSA, normalised title or alert id' } }
+      }
+    },
+    '/api/alerts/triage': {
+      post: {
+        summary: 'Bulk triage, assign, prioritise, suppress or clear suppression',
+        tags: ['Alerts'],
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          content: { 'application/json': { schema: { type: 'object', required: [], properties: { alert_ids: { type: 'array', items: { type: 'integer' }, maxItems: 500 }, group_key: { type: 'string' }, status: { type: 'string', enum: ['Open', 'In Progress', 'Resolved', 'False Positive', 'Accepted Risk'] }, assignee: { type: 'string', nullable: true }, priority: { type: 'string', enum: ['P1', 'P2', 'P3', 'P4'] }, sla_due: { type: 'string', format: 'date-time', nullable: true }, tags: { type: 'array', items: { type: 'string' } }, case_summary: { type: 'string', nullable: true }, attack_phase: { type: 'string', nullable: true }, suppressed_until: { type: 'string', format: 'date-time', nullable: true }, suppressed_reason: { type: 'string', nullable: true }, suppress: { type: 'boolean' } } } } }
+        },
+        responses: {
+          '200': { description: 'Updated alerts plus skipped ids' },
+          '400': { description: 'Invalid selection or triage fields' },
+          '404': { description: 'No matching alerts or group' }
+        }
+      }
+    },
+    '/api/alerts/handoff': {
+      post: {
+        summary: 'Create a case handoff and deliver it to GolekThreat / Forensis / a generic webhook',
+        tags: ['Alerts'],
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          content: { 'application/json': { schema: { type: 'object', properties: { destination: { type: 'string', enum: ['golekthreat', 'forensis', 'generic'], default: 'generic' }, case_title: { type: 'string' }, notes: { type: 'string' }, alert_ids: { type: 'array', items: { type: 'integer' }, maxItems: 500 }, group_key: { type: 'string' }, filters: { type: 'object', properties: { severity: { type: 'string' }, source: { type: 'string' }, status: { type: 'string' }, search: { type: 'string' }, start: { type: 'string', format: 'date' }, end: { type: 'string', format: 'date' }, suppressed: { type: 'string', enum: ['true', 'false'] } } }, limit: { type: 'integer', default: 100, maximum: 500 } } } } }
+        },
+        responses: {
+          '201': { description: 'Handoff recorded; includes the security-findings bundle and delivery state' },
+          '400': { description: 'Invalid request or selection too large' },
+          '404': { description: 'Some alerts or the group were not found' }
+        }
+      }
+    },
+    '/api/alerts/handoffs': {
+      get: {
+        summary: 'List recorded case handoffs',
+        tags: ['Alerts'],
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'status', in: 'query', schema: { type: 'string', enum: ['recorded', 'delivered', 'failed'] } },
+          { name: 'destination', in: 'query', schema: { type: 'string', enum: ['golekthreat', 'forensis', 'generic'] } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50, maximum: 500 } }
+        ],
+        responses: { '200': { description: 'Handoff metadata (no bundle)' } }
+      }
+    },
+    '/api/alerts/handoffs/{id}': {
+      get: {
+        summary: 'Get a recorded handoff with its bundle',
+        tags: ['Alerts'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          '200': { description: 'Handoff record, envelope and security-findings bundle' },
+          '404': { description: 'Handoff not found' }
+        }
+      }
+    },
+    '/api/alerts/handoffs/{id}/retry': {
+      post: {
+        summary: 'Redeliver a recorded or failed handoff',
+        tags: ['Alerts'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          '200': { description: 'Retry attempted; delivery state in the response' },
+          '400': { description: 'No webhook configured for the destination' },
+          '404': { description: 'Handoff not found' },
+          '409': { description: 'Handoff already delivered or stored payload incomplete' }
+        }
       }
     },
     '/api/assets': {
