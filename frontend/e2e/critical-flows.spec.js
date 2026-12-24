@@ -39,3 +39,27 @@ test('configured local administrator can sign in and open settings', async ({ pa
   await page.getByRole('link', { name: 'Settings' }).click();
   await expect(page.getByRole('heading', { name: 'Settings & Management' })).toBeVisible();
 });
+
+test('configured local administrator can open the triage workspace', async ({ page }) => {
+  test.skip(!process.env.E2E_USERNAME || !process.env.E2E_PASSWORD, 'Set E2E_USERNAME and E2E_PASSWORD to run authenticated flow.');
+
+  await page.goto('/');
+  await page.getByLabel('Username').fill(process.env.E2E_USERNAME);
+  await page.getByLabel('Password').fill(process.env.E2E_PASSWORD);
+  await page.getByRole('button', { name: 'Sign In' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Overview Dashboard' })).toBeVisible();
+  await page.getByRole('link', { name: 'Triage & Handoff' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Alert Triage & Handoff' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Alert Fatigue' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Triage Queue' })).toBeVisible();
+  await expect(page.getByText('CVE-2099-0001: smoke test alert')).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Duplicate Clusters' }).click();
+  await expect(page.getByRole('heading', { name: 'Duplicate Clusters' })).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Case Handoff' }).click();
+  await expect(page.getByRole('heading', { name: 'Create Case Handoff' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Handoff History' })).toBeVisible();
+});

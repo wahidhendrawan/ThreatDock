@@ -736,3 +736,9 @@ tbody td code {
   margin-bottom: 1rem;
   opacity: 0.5;
 }
+
+/* Triage workspace */
+@keyframes triage-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}

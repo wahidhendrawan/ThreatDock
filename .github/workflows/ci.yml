@@ -79,3 +79,19 @@ jobs:
       - name: Lint backend
         working-directory: backend
         run: npm run lint --if-present || echo "skip"
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Run frontend Jest tests
+        working-directory: frontend
+        run: CI=true npm run test:ci
+      - name: Build frontend production bundle
+        working-directory: frontend
+        run: CI=true npm run build
