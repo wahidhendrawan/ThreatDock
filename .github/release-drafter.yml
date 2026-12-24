@@ -7,7 +7,7 @@ categories:
     labels: ['fix', 'bugfix', 'bug']
   - title: '🧰 Maintenance'
     labels: ['chore', 'ci', 'dependencies', 'refactor']
-change-template: '- $TITLE (#$NUMBER)'
+change-template: '- $CHANGE_TITLE ($CHANGE_REFERENCE)'
 version-resolver:
   major:
     labels: ['major', 'breaking']
