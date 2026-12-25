@@ -2,6 +2,7 @@ const { Pool } = require('pg');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const settingsStore = require('./settingsStore');
+const handoffPartitioning = require('./handoffPartitioning');
 
 const DEFAULT_SETTINGS = [
   ['OIDC_ISSUER_URL', process.env.OIDC_ISSUER_URL || ''],
@@ -622,6 +623,17 @@ async function createSchema(db) {
     'CREATE INDEX IF NOT EXISTS idx_alerts_suppressed_until ON alerts(suppressed_until)',
     'CREATE INDEX IF NOT EXISTS idx_alert_handoffs_tenant_created ON alert_handoffs(tenant_id, created_at DESC)',
     'CREATE INDEX IF NOT EXISTS idx_alert_handoffs_tenant_status ON alert_handoffs(tenant_id, status)',
+    'CREATE INDEX IF NOT EXISTS idx_alert_handoffs_created_at ON alert_handoffs(created_at)',
+    // Retention / partition maintenance helpers for alert_handoffs. They are
+    // no-ops on a plain table and become partition-aware after
+    // scripts/migrate-handoff-partitioning.js has been run.
+    handoffPartitioning.ensurePartitionsFunctionSql(),
+    handoffPartitioning.pruneHandoffsFunctionSql(),
+    // Global case_key uniqueness across monthly partitions (see
+    // services/handoffPartitioning.js). No-ops / idempotent on every startup.
+    handoffPartitioning.keyTableSql(),
+    handoffPartitioning.keyBackfillSql(),
+    ...handoffPartitioning.keyTriggerStatements(),
     'CREATE UNIQUE INDEX IF NOT EXISTS unique_users_oidc ON users(tenant_id, oidc_issuer, oidc_subject) WHERE oidc_issuer IS NOT NULL AND oidc_subject IS NOT NULL'
   ];
 

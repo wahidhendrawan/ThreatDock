@@ -323,6 +323,35 @@ describe('TriagePage', () => {
     expect(fetchMock.mock.calls.some(([url, options]) => url === '/api/alerts/handoffs/7/retry' && options.method === 'POST')).toBe(true);
   });
 
+  test('switches duplicate clusters between exact and fuzzy matching', async () => {
+    const user = userEvent.setup();
+    const fetchMock = baseFetch();
+    global.fetch = fetchMock;
+
+    render(<TriagePage authData={EDITOR} />);
+    await screen.findByText('Critical remote execution vulnerability');
+    await user.click(screen.getByRole('tab', { name: 'Duplicate Clusters' }));
+    expect(await screen.findByText('CVE-2026-1111')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Fuzzy threshold')).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText('Dedupe mode'), 'fuzzy');
+    expect(await screen.findByLabelText('Fuzzy threshold')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.some(([url]) => url.startsWith('/api/alerts/groups') && url.includes('mode=fuzzy') && url.includes('threshold=0.78'))).toBe(true);
+    });
+    expect(screen.getByText(/Fuzzy mode keeps CVE\/GHSA clusters exact/)).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText('Fuzzy threshold'), '0.8');
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.some(([url]) => url.startsWith('/api/alerts/groups') && url.includes('threshold=0.8'))).toBe(true);
+    });
+
+    await user.selectOptions(screen.getByLabelText('Dedupe mode'), 'deterministic');
+    await waitFor(() => {
+      expect(screen.queryByLabelText('Fuzzy threshold')).not.toBeInTheDocument();
+    });
+  });
+
   test('exports alerts as CSV and reports count, truncation and filename', async () => {
     const user = userEvent.setup();
     const fetchMock = baseFetch();

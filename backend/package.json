@@ -7,7 +7,8 @@
     "start": "node app.js",
     "migrate:postgres": "node scripts/migrate-sqlite-to-postgres.js",
     "migrate:partition": "node scripts/migrate-partitioning.js",
-    "test": "jest --forceExit --detectOpenHandles"
+    "test": "jest --forceExit --detectOpenHandles",
+    "migrate:handoff-partitioning": "node scripts/migrate-handoff-partitioning.js"
   },
   "devDependencies": {
     "@babel/core": "^8.1.9",

@@ -26,6 +26,7 @@ const { runRebuildCorrelations } = require('./services/worker');
 const { circuitBreaker, CircuitBreakerError } = require('./services/circuitBreaker');
 const { DeadLetterQueue } = require('./services/deadLetterQueue');
 const { pruneOldAuditLogs } = require('./services/audit');
+const retention = require('./services/retention');
 
 const authMiddleware = require('./middleware/auth');
 const { requireRole } = require('./services/identity');
@@ -763,6 +764,12 @@ const mountApi = (path, ...middlewares) => {
 const alertsRouter = require('./routes/alerts')(db);
 mountApi('/alerts', apiLimiter, authMiddleware, alertsRouter);
 
+// TAXII 2.1 read-only server (STIX 2.1 conversion of tenant-scoped alerts).
+// Mounted through the shared API helper so it is rate-limited consistently;
+// nginx exposes the conventional /taxii2/ prefix and forwards it here.
+const taxiiRouter = require('./routes/taxii')(db);
+mountApi('/taxii2', apiLimiter, authMiddleware, taxiiRouter);
+
 // Mount Auth router (Unprotected)
 const authRouter = require('./routes/auth');
 app.use('/auth', authLimiter, authRouter);
@@ -828,6 +835,10 @@ mountApi('/users', apiLimiter, authMiddleware, usersRouter);
 
 const settingsRouter = require('./routes/settings')(db);
 mountApi('/settings', apiLimiter, authMiddleware, settingsRouter);
+
+// Admin retention / partition maintenance endpoints (global operational data).
+const retentionRouter = require('./routes/retention')(db);
+mountApi('/retention', apiLimiter, authMiddleware, retentionRouter);
 
 // Health and metrics endpoints
 app.get('/healthz', (req, res) => res.status(200).send('OK'));
@@ -920,16 +931,32 @@ async function start() {
   await initializeDatabase(db);
   await deadLetterQueue.initialize();
 
-  // Weekly data retention prune (Sunday at 3 AM)
+  // Weekly data retention prune (Sunday at 3 AM). Prefers the SQL function
+  // installed by scripts/migrate-partitioning.js and falls back to deleting
+  // terminal alerts when that migration is absent.
   schedule('0 3 * * 0', async () => {
     try {
-      const result = await db.query(`SELECT prune_old_alerts(90) as pruned`);
-      const count = result.rows[0]?.pruned || 0;
-      if (count > 0) console.log(`Pruned ${count} old alerts.`);
+      const config = retention.getRetentionConfig(process.env);
+      const result = await retention.pruneOldAlerts(db, config.alerts_days);
+      if (result.deleted > 0) console.log(`Pruned ${result.deleted} old alerts (${config.alerts_days}d window).`);
     } catch (err) {
       console.error('Alert pruning failed:', err.message);
     }
   }, { name: 'alert-prune' });
+
+  // Weekly case-handoff retention (Sunday at 3:15 AM). Ensures future monthly
+  // partitions exist first, then drops expired partitions / old rows.
+  schedule('15 3 * * 0', async () => {
+    try {
+      const config = retention.getRetentionConfig(process.env);
+      const ensured = await retention.ensureHandoffPartitions(db, { env: process.env });
+      if (ensured.created > 0) console.log(`Created ${ensured.created} alert_handoffs partition(s).`);
+      const result = await retention.pruneOldHandoffs(db, config.handoffs_days);
+      if (result.deleted > 0) console.log(`Pruned ${result.deleted} alert handoff(s) older than ${config.handoffs_days} days.`);
+    } catch (err) {
+      console.error('Handoff retention pruning failed:', err.message);
+    }
+  }, { name: 'handoff-retention' });
 
   // DLQ retry processing every 5 minutes
   schedule('*/5 * * * *', async () => {
@@ -971,7 +998,8 @@ async function start() {
   // Weekly audit log retention pruning (Monday at 2 AM)
   schedule('0 2 * * 1', async () => {
     try {
-      const deleted = await pruneOldAuditLogs(db, 90); // keep 90 days
+      const config = retention.getRetentionConfig(process.env);
+      const deleted = await pruneOldAuditLogs(db, config.audit_days);
       if (deleted > 0) console.log(`Audit log retention: deleted ${deleted} old entries.`);
     } catch (err) {
       console.error('Audit log retention pruning failed:', err.message);

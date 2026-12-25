@@ -40,6 +40,7 @@ ThreatDock is designed to centralize and automate the workflow of Security Opera
 - **IOC Registry**: Automatic extraction and correlation of CVEs, IPs, domains, hashes from all ingested sources.
 - **CISA KEV / FIRST EPSS**: Automatic enrichment of CVEs with Known Exploited Vulnerability and Exploit Prediction scoring.
 - **Cross-Source Correlations**: AI-free correlation engine linking alerts, indicators, assets, and vendors into unified findings.
+- **STIX 2.1 / TAXII 2.1 Server**: Read-only, tenant-scoped TAXII 2.1 collections (`alerts`, `active-alerts`) exposing every alert as STIX 2.1 (`vulnerability`, `indicator` or `observed-data`) for OpenCTI/TAXII clients (`/taxii2/`).
 - **Resilient Fetch**: Exponential backoff retry (per-source config) for NVD, OTX, and other external sources.
 
 ### Performance & Architecture (v1.2)
@@ -51,7 +52,7 @@ ThreatDock is designed to centralize and automate the workflow of Security Opera
 - **Settings Cache**: 5-minute TTL cache on runtime settings reduces redundant DB queries per fetch cycle.
 - **Redis Service**: Optional Redis 7 service for production-grade queue persistence and caching.
 - **N+1 Query Elimination**: Word-index-based asset matching replaces O(n*m) nested loops in correlation engine.
-- **Data Retention**: Weekly automatic pruning of alerts older than 90 days (configurable).
+- **Data Retention & Partitioning**: Weekly automatic pruning of alerts, case handoffs and audit logs with configurable windows and admin status/run endpoints; optional monthly range partitioning for `alert_handoffs` (`npm run migrate:handoff-partitioning`).
 - **In-Memory Rate Limiter**: Per-IP sliding window — auth 120/min, API 600/min.
 - **Decoupled Scheduler**: Cron jobs run via `process.nextTick` to prevent "missed execution" during long fetch cycles.
 
@@ -69,7 +70,7 @@ ThreatDock is designed to centralize and automate the workflow of Security Opera
 - **Unified Risk Prioritization**: Single scoring system across External Assets, Digital Risk, Brand Exposure, and Third-Party Risk Management.
 - **Case Management Workflow**: Alert ownership, priority, SLA dates, tags, summaries, comments, and audit history for SOC triage.
 - **Alert Triage & Fatigue Control**: Validate triage fields, bulk-update up to 500 alerts, snooze/suppress noisy alerts with an expiring reason, and track the actionable backlog, aging, SLA risk and noisiest sources (`GET /api/alerts/fatigue`).
-- **Duplicate / Correlation Clusters**: Group alerts that share a CVE, GHSA or normalised title across sources and triage the whole cluster in one call (`GET /api/alerts/groups`, `POST /api/alerts/triage` with `group_key`).
+- **Duplicate / Correlation Clusters**: Group alerts that share a CVE, GHSA or normalised title across sources and triage the whole cluster in one call (`GET /api/alerts/groups`, `POST /api/alerts/triage` with `group_key`). Opt-in fuzzy mode (`mode=fuzzy`) clusters paraphrased title-only alerts and attaches them to a matching CVE/GHSA anchor.
 - **Standard Export & Case Handoff**: Export alerts as a `security-findings` v0.1 bundle, JSON or CSV, and hand a case off to GolekThreat, Forensis or a generic webhook with retry (`GET /api/alerts/export`, `POST /api/alerts/handoff`).
 - **Operational Intel Health**: Collector health dashboard, ingestion history, IOC registry, and cross-source correlations.
 - **Context-Rich Threat Analysis**: Visual MITRE ATT&CK distribution and deep correlation mapping.
@@ -170,7 +171,8 @@ makes handoff to the rest of the portfolio repeatable:
 - **Suppress / snooze** alerts with a required reason and a bounded expiry; terminal
   statuses clear suppression automatically.
 - **Group duplicates** by CVE, GHSA or normalised title and triage an entire cluster
-  with one request.
+  with one request. Opt-in fuzzy matching (`mode=fuzzy`) also clusters paraphrased
+  headlines and attaches them to a matching CVE/GHSA anchor.
 - **Measure alert fatigue** through the actionable backlog, unassigned and SLA-overdue
   counts, aging buckets and the noisiest sources.
 - **Export** the current alert set as a [`security-findings`](https://github.com/wahidhendrawan/security-findings)
@@ -193,6 +195,10 @@ curl "http://localhost:5002/api/alerts/export?status=Open&severity=Critical" \
 curl -X POST http://localhost:5002/api/alerts/handoff \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"destination":"golekthreat","group_key":"cve:CVE-2026-1111"}'
+
+# Find paraphrased duplicates and attach them to a CVE cluster
+curl "http://localhost:5002/api/alerts/groups?mode=fuzzy&threshold=0.78" \
+  -H "Authorization: Bearer $TOKEN"
 ```
 
 Handoff webhooks are HTTPS-only and must be allowlisted through
@@ -200,6 +206,35 @@ Handoff webhooks are HTTPS-only and must be allowlisted through
 `GOLEKTHREAT_HANDOFF_URL`, `FORENSIS_HANDOFF_URL` and `HANDOFF_WEBHOOK_URL`.
 See [docs/ALERT_TRIAGE_HANDOFF.md](docs/ALERT_TRIAGE_HANDOFF.md) for the full
 contract, mapping tables, metric definitions and limitations.
+
+### STIX 2.1 / TAXII 2.1
+
+Alerts are also available read-only through a TAXII 2.1 server that reuses the
+existing JWT authentication and tenant boundary:
+
+```bash
+curl http://localhost:5002/api/taxii2/ \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Accept: application/taxii+json;version=2.1'
+```
+
+Use the discovery URL `http://<host>:3000/taxii2/` (nginx) or
+`http://<host>:5002/api/taxii2/` (backend direct) with a TAXII 2.1
+client, then read the `alerts` or `active-alerts` collection. See
+[docs/STIX_TAXII.md](docs/STIX_TAXII.md) for the endpoint contract, STIX
+mapping, filters and client notes.
+
+### Retention and `alert_handoffs` partitioning
+
+Alerts, case handoffs and audit logs are pruned weekly (defaults: 90 / 180 / 90
+days; override with `ALERT_RETENTION_DAYS`, `ALERT_HANDOFF_RETENTION_DAYS`,
+`AUDIT_RETENTION_DAYS`). Admins can inspect and trigger retention via
+`GET /api/retention/status` and `POST /api/retention/run`. `alert_handoffs` can
+optionally be converted to monthly PostgreSQL range partitions with
+`cd backend && npm run migrate:handoff-partitioning -- --dry-run` followed by
+`npm run migrate:handoff-partitioning`. See
+[docs/ALERT_TRIAGE_HANDOFF.md](docs/ALERT_TRIAGE_HANDOFF.md) section 10 for
+details and limitations.
 
 The same workflow is available in the UI: open **Triage & Handoff** in the sidebar
 to review fatigue metrics, bulk-triage selected alerts or an entire duplicate
@@ -267,6 +302,10 @@ open http://localhost:3000/api/docs
 | `GET` | `/api/alerts/handoffs` | Recorded case handoffs (metadata) |
 | `GET` | `/api/alerts/handoffs/{id}` | Handoff record with handoff envelope and bundle |
 | `POST` | `/api/alerts/handoffs/{id}/retry` | Redeliver a recorded or failed handoff |
+| `GET` | `/taxii2/` | TAXII 2.1 discovery via nginx (backend: `/api/taxii2/`, `/api/v1/taxii2/`) |
+| `GET` | `/taxii2/api/collections/alerts/objects/` | STIX 2.1 objects as a TAXII 2.1 envelope |
+| `GET` | `/api/retention/status` | Admin: retention windows, table sizes and handoff partition state |
+| `POST` | `/api/retention/run` | Admin: run retention for handoffs, alerts, audit or all |
 | `GET` | `/api/assets?page=&limit=` | Paginated asset inventory |
 | `GET` | `/api/intelligence/indicators` | IOC registry |
 | `GET` | `/api/intelligence/indicators/export?format=csv` | IOC export (json, csv, stix) |
@@ -284,7 +323,7 @@ cd backend
 npm test
 ```
 
-Unit tests cover intelligence service (severity normalization, CVE extraction, domain parsing, indicator type detection), in-memory cache module (set/get/TTL/del/flush), job queue (buffered processing), API observability, and frontend UI flows. Alert triage tests additionally validate `security-findings` v0.1 export bundles against the vendored JSON Schemas (AJV 2020-12) and exercise triage, suppression, dedupe, fatigue, handoff and webhook retry over HTTP with an in-memory database fake.
+Unit tests cover intelligence service (severity normalization, CVE extraction, domain parsing, indicator type detection), in-memory cache module (set/get/TTL/del/flush), job queue (buffered processing), API observability, and frontend UI flows. Alert triage tests additionally validate `security-findings` v0.1 export bundles against the vendored JSON Schemas (AJV 2020-12) and exercise triage, suppression, deterministic and fuzzy dedupe, fatigue, handoff, webhook retry, retention/partition SQL builders and the read-only TAXII 2.1 server over HTTP with an in-memory database fake.
 
 ### Frontend Unit Tests
 ```bash
@@ -294,9 +333,9 @@ CI=true npm run test:ci
 
 The suite covers authentication, filters, alert-list triage and suppression,
 settings, and the Triage & Handoff workspace (fatigue metrics, bulk triage by
-alert or cluster, export metadata, handoff creation/detail/retry and viewer
-read-only controls). CI runs these unit tests and a production frontend build
-alongside the backend suite.
+alert or cluster, exact/fuzzy duplicate-cluster controls, export metadata,
+handoff creation/detail/retry and viewer read-only controls). CI runs these
+unit tests and a production frontend build alongside the backend suite.
 
 ### Browser E2E Tests
 Start the Docker Compose stack first, then run Playwright against the frontend proxy. The authenticated scenario requires the seeded administrator credentials.

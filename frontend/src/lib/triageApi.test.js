@@ -1,5 +1,7 @@
 import {
   EMPTY_TRIAGE_FORM,
+  DEFAULT_FUZZY_THRESHOLD,
+  GROUP_DEDUPE_MODES,
   UNASSIGN_VALUE,
   buildBulkTriageRequest,
   buildExportQuery,
@@ -12,6 +14,7 @@ import {
   defaultExportFilename,
   defaultSuppressionInput,
   describeMetrics,
+  groupQueryParams,
   handoffStatusLabel,
   isAlertSuppressed,
   pluralize,
@@ -54,6 +57,28 @@ describe('query and export helpers', () => {
       .toBe('?format=csv&severity=Critical&limit=50');
     expect(defaultExportFilename('csv', new Date(2026, 11, 24))).toBe('threatdock-alerts-2026-12-24.csv');
     expect(defaultExportFilename('security-findings', new Date(2026, 11, 24))).toBe('threatdock-security-findings-2026-12-24.json');
+  });
+
+  test('builds deterministic and fuzzy group queries', () => {
+    expect(GROUP_DEDUPE_MODES.map(mode => mode.value)).toEqual(['deterministic', 'fuzzy']);
+    expect(groupQueryParams({ scope: 'active', include_singletons: false, min_size: 2, search: '' })).toEqual({
+      scope: 'active',
+      include_singletons: false,
+      min_size: 2,
+      search: ''
+    });
+    expect(groupQueryParams({ scope: 'all', include_singletons: true, min_size: 3, search: 'gateway', mode: 'fuzzy', threshold: 0.8 })).toEqual({
+      scope: 'all',
+      include_singletons: true,
+      min_size: 3,
+      search: 'gateway',
+      mode: 'fuzzy',
+      threshold: 0.8
+    });
+    expect(groupQueryParams({ mode: 'fuzzy', threshold: 5 }).threshold).toBe(0.95);
+    expect(groupQueryParams({ mode: 'fuzzy', threshold: 0.1 }).threshold).toBe(0.5);
+    expect(groupQueryParams({ mode: 'fuzzy' }).threshold).toBe(DEFAULT_FUZZY_THRESHOLD);
+    expect(groupQueryParams({ mode: 'deterministic', threshold: 0.8 }).mode).toBeUndefined();
   });
 
   test('downloads an export through a blob link', () => {

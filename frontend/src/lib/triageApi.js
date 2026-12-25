@@ -33,6 +33,12 @@ export const HANDOFF_DESTINATIONS = [
   { value: 'generic', label: 'Generic webhook' }
 ];
 export const HANDOFF_STATUSES = ['delivered', 'recorded', 'failed'];
+export const GROUP_DEDUPE_MODES = [
+  { value: 'deterministic', label: 'Exact (CVE / GHSA / title)' },
+  { value: 'fuzzy', label: 'Fuzzy title matching' }
+];
+export const DEFAULT_FUZZY_THRESHOLD = 0.78;
+export const FUZZY_THRESHOLD_OPTIONS = [0.65, 0.7, 0.75, 0.78, 0.8, 0.85, 0.9];
 export const UNASSIGN_VALUE = '__unassign__';
 export const MAX_TRIAGE_ALERTS = 500;
 export const MAX_HANDOFF_ALERTS = 500;
@@ -190,6 +196,27 @@ export function fetchFatigue(authData, params = {}) {
 
 export function fetchAlertGroups(authData, params = {}) {
   return apiFetch(`/api/alerts/groups${buildQueryString(params)}`, { authData });
+}
+
+/**
+ * Build the query parameters for GET /api/alerts/groups. Deterministic mode
+ * keeps the original query shape; fuzzy mode adds mode + a bounded threshold.
+ */
+export function groupQueryParams(filters = {}) {
+  const params = {
+    scope: filters.scope || 'active',
+    include_singletons: Boolean(filters.include_singletons),
+    min_size: Number(filters.min_size) || 2,
+    search: filters.search || ''
+  };
+  if (filters.mode === 'fuzzy') {
+    params.mode = 'fuzzy';
+    const threshold = Number(filters.threshold);
+    params.threshold = Number.isFinite(threshold)
+      ? Math.min(0.95, Math.max(0.5, threshold))
+      : DEFAULT_FUZZY_THRESHOLD;
+  }
+  return params;
 }
 
 export function fetchTriageAlerts(authData, params = {}) {

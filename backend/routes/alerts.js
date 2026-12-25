@@ -3,6 +3,7 @@ const { requireRole } = require('../services/identity');
 const { auditLog, actorName } = require('../services/audit');
 const dbUtil = require('../services/db');
 const triage = require('../services/triage');
+const fuzzyDedupe = require('../services/fuzzyDedupe');
 const handoffService = require('../services/handoff');
 
 const ALERT_ORDER = " ORDER BY CASE severity WHEN 'Critical' THEN 1 WHEN 'High' THEN 2 WHEN 'Medium' THEN 3 WHEN 'Low' THEN 4 ELSE 5 END, date DESC";
@@ -232,12 +233,45 @@ async function findActiveGroup(db, tenantId, groupKey) {
   );
   const truncated = rows.length > triage.MAX_EXPORT_ALERTS;
   const alerts = truncated ? rows.slice(0, triage.MAX_EXPORT_ALERTS) : rows;
+  if (fuzzyDedupe.parseFuzzyGroupKey(groupKey)) {
+    return fuzzyDedupe.resolveFuzzyGroup(alerts, groupKey, { scope: 'active', truncated });
+  }
   const { groups } = triage.buildDedupeGroups(alerts, {
     scope: 'active',
     includeSingletons: true,
     truncated
   });
   return groups.find(group => group.group_key === groupKey) || null;
+}
+
+function firstQueryValue(value) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+/** Validate the optional fuzzy-dedupe query parameters for GET /groups. */
+function parseGroupingOptions(query) {
+  const rawMode = firstQueryValue(query.mode);
+  let mode = 'deterministic';
+  if (rawMode !== undefined && rawMode !== '') {
+    const candidate = String(rawMode).trim().toLowerCase();
+    if (candidate === 'fuzzy') mode = 'fuzzy';
+    else if (candidate !== 'deterministic' && candidate !== 'exact') {
+      return { valid: false, error: 'mode must be one of: deterministic, fuzzy' };
+    }
+  }
+  let threshold = fuzzyDedupe.DEFAULT_THRESHOLD;
+  const rawThreshold = firstQueryValue(query.threshold);
+  if (rawThreshold !== undefined && rawThreshold !== '') {
+    const numeric = Number(rawThreshold);
+    if (!Number.isFinite(numeric) || numeric < fuzzyDedupe.MIN_THRESHOLD || numeric > fuzzyDedupe.MAX_THRESHOLD) {
+      return {
+        valid: false,
+        error: `threshold must be a number between ${fuzzyDedupe.MIN_THRESHOLD} and ${fuzzyDedupe.MAX_THRESHOLD}`
+      };
+    }
+    threshold = fuzzyDedupe.clampThreshold(numeric);
+  }
+  return { valid: true, mode, threshold };
 }
 
 /** Tenant-isolated alert triage, dedupe, export and case-handoff routes. */
@@ -388,6 +422,8 @@ module.exports = function createAlertsRouter(db) {
    */
   router.get('/groups', requireRole('viewer'), async (req, res) => {
     try {
+      const grouping = parseGroupingOptions(req.query);
+      if (!grouping.valid) return res.status(400).json({ error: grouping.error });
       const scope = String(req.query.scope || 'active').toLowerCase() === 'all' ? 'all' : 'active';
       const includeSingletons = ['true', '1', 'yes'].includes(String(req.query.include_singletons || '').toLowerCase());
       const rawMinSize = Number.parseInt(req.query.min_size, 10);
@@ -395,7 +431,15 @@ module.exports = function createAlertsRouter(db) {
       const requested = Number.parseInt(req.query.limit, 10);
       const limit = Math.min(triage.MAX_EXPORT_ALERTS, Math.max(1, Number.isFinite(requested) ? requested : triage.MAX_EXPORT_ALERTS));
       const { alerts, truncated } = await loadTenantAlerts(db, req.tenant_id, req.query, limit);
-      const result = triage.buildDedupeGroups(alerts, { scope, includeSingletons, minSize, truncated });
+      const result = grouping.mode === 'fuzzy'
+        ? fuzzyDedupe.buildFuzzyGroups(alerts, {
+          scope,
+          includeSingletons,
+          minSize,
+          threshold: grouping.threshold,
+          truncated
+        })
+        : triage.buildDedupeGroups(alerts, { scope, includeSingletons, minSize, truncated });
       return res.json({ ...result, limit });
     } catch (err) {
       return res.status(500).json({ error: 'Internal server error' });

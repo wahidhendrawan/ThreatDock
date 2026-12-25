@@ -6,7 +6,7 @@ const swaggerSpec = {
   info: {
     title: 'ThreatDock API',
     version: '1.0.0',
-    description: 'Centralized Threat Intelligence Platform API — manage alerts, assets, intel operations, and more.'
+    description: 'Centralized Threat Intelligence Platform API — manage alerts, assets, intel operations, and more. Alerts are also exposed through a read-only TAXII 2.1 / STIX 2.1 server at /taxii2/ (see docs/STIX_TAXII.md).'
   },
   servers: [{ url: '/', description: 'ThreatDock API' }],
   components: {
@@ -138,9 +138,14 @@ const swaggerSpec = {
           { name: 'scope', in: 'query', schema: { type: 'string', enum: ['active', 'all'], default: 'active' } },
           { name: 'include_singletons', in: 'query', schema: { type: 'boolean', default: false } },
           { name: 'min_size', in: 'query', schema: { type: 'integer', default: 2 } },
-          { name: 'limit', in: 'query', schema: { type: 'integer', default: 5000, maximum: 5000 } }
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 5000, maximum: 5000 } },
+          { name: 'mode', in: 'query', schema: { type: 'string', enum: ['deterministic', 'fuzzy'], default: 'deterministic' }, description: 'fuzzy clusters paraphrased title-only alerts and attaches them to a matching CVE/GHSA cluster' },
+          { name: 'threshold', in: 'query', schema: { type: 'number', minimum: 0.5, maximum: 0.95, default: 0.78 }, description: 'Fuzzy similarity threshold (only used when mode=fuzzy)' }
         ],
-        responses: { '200': { description: 'Clusters keyed by CVE, GHSA, normalised title or alert id' } }
+        responses: {
+          '200': { description: 'Clusters keyed by CVE, GHSA, normalised title, fuzzy digest or alert id' },
+          '400': { description: 'Invalid mode or threshold' }
+        }
       }
     },
     '/api/alerts/triage': {
@@ -677,6 +682,44 @@ const swaggerSpec = {
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
         responses: { '200': { description: 'MFA disabled' } }
+      }
+    },
+    '/api/retention/status': {
+      get: {
+        summary: 'Retention configuration, table sizes and alert_handoffs partition state',
+        tags: ['Retention'],
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': { description: 'Retention config, per-table row counts and handoff partition names' },
+          '401': { description: 'Unauthorized' },
+          '403': { description: 'Requires admin role' }
+        }
+      }
+    },
+    '/api/retention/run': {
+      post: {
+        summary: 'Run retention pruning for alerts, handoffs, audit logs or all datasets',
+        tags: ['Retention'],
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  target: { type: 'string', enum: ['all', 'handoffs', 'alerts', 'audit'], default: 'all' },
+                  days: { type: 'integer', minimum: 1, maximum: 3650, description: 'Override window; only allowed for a single target' }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          '200': { description: 'Per-target deletion counts and configured windows' },
+          '400': { description: 'Invalid target, days or unknown field' },
+          '401': { description: 'Unauthorized' },
+          '403': { description: 'Requires admin role' }
+        }
       }
     },
     '/auth/config': {
