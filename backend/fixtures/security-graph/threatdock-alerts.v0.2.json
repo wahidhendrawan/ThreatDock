@@ -1,0 +1,198 @@
+{
+  "schema_version": "0.2",
+  "generated_at": "2026-12-24T09:00:00Z",
+  "source": {
+    "tool": "ThreatDock",
+    "version": "1.0.0",
+    "url": "https://github.com/wahidhendrawan/ThreatDock"
+  },
+  "findings": [
+    {
+      "schema_version": "0.2",
+      "id": "threatdock:alert:td-cve-2026-1111",
+      "source": {
+        "tool": "ThreatDock",
+        "version": "1.0.0",
+        "url": "https://github.com/wahidhendrawan/ThreatDock"
+      },
+      "title": "CVE-2026-1111: json-parser prototype pollution exploited against checkout",
+      "description": "ThreatDock correlated the NVD advisory for CVE-2026-1111 with exploit attempts against the checkout API.",
+      "severity": "critical",
+      "status": "open",
+      "category": "alert",
+      "created_at": "2026-12-23T22:00:00Z",
+      "updated_at": "2026-12-24T07:00:00Z",
+      "asset": {
+        "type": "web_application",
+        "id": "https://shop.acme.example",
+        "name": "acme/shop",
+        "location": "https://shop.acme.example/api/checkout"
+      },
+      "identifiers": {
+        "cve": [
+          "CVE-2026-1111"
+        ],
+        "alert_id": "TD-CVE-2026-1111"
+      },
+      "evidence": [
+        "ev:threatdock-0001"
+      ],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-1111",
+        "https://example.com/advisories/CVE-2026-1111"
+      ],
+      "assignee": "appsec@example.com",
+      "priority": "p1",
+      "tags": [
+        "cve",
+        "internet-facing"
+      ],
+      "attributes": {
+        "source": "NVD",
+        "external_id": "CVE-2026-1111",
+        "attack_phase": "Initial Access",
+        "original_severity": "Critical",
+        "original_status": "Open",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-1111",
+        "engagement": "acme-q4-2026"
+      }
+    },
+    {
+      "schema_version": "0.2",
+      "id": "threatdock:alert:td-ghsa-2026-abcd",
+      "source": {
+        "tool": "ThreatDock",
+        "version": "1.0.0",
+        "url": "https://github.com/wahidhendrawan/ThreatDock"
+      },
+      "title": "GHSA-2026-abcd-efgh: malicious postinstall in demo-extension dependency",
+      "description": "GitHub advisory GHSA-2026-abcd-efgh describes a malicious postinstall script in the demo-extension dependency chain.",
+      "severity": "high",
+      "status": "triaged",
+      "category": "supply_chain",
+      "created_at": "2026-12-23T22:05:00Z",
+      "updated_at": "2026-12-24T07:00:00Z",
+      "triaged_at": "2026-12-24T07:00:00Z",
+      "triaged_by": "analyst@example.com",
+      "asset": {
+        "type": "repository",
+        "id": "https://github.com/acme/demo-extension.git",
+        "name": "acme/demo-extension"
+      },
+      "identifiers": {
+        "ghsa": [
+          "GHSA-2026-abcd-efgh"
+        ],
+        "alert_id": "TD-GHSA-2026-0001"
+      },
+      "evidence": [
+        "ev:threatdock-0002"
+      ],
+      "references": [
+        "https://github.com/advisories/GHSA-2026-abcd-efgh",
+        "https://attack.mitre.org/techniques/T1195/"
+      ],
+      "assignee": "supply-chain@example.com",
+      "priority": "p2",
+      "tags": [
+        "supply-chain",
+        "dependency",
+        "malicious-package"
+      ],
+      "triage_note": "Confirmed the advisory applies to demo-extension; quarantine the package version.",
+      "attributes": {
+        "source": "GitHub",
+        "external_id": "GHSA-2026-abcd-efgh",
+        "attack_phase": "Execution",
+        "original_severity": "High",
+        "original_status": "In Progress",
+        "url": "https://github.com/advisories/GHSA-2026-abcd-efgh",
+        "engagement": "acme-q4-2026"
+      }
+    }
+  ],
+  "evidence": [
+    {
+      "schema_version": "0.2",
+      "id": "ev:threatdock-0001",
+      "finding_id": "threatdock:alert:td-cve-2026-1111",
+      "kind": "match",
+      "source_tool": "ThreatDock",
+      "collected_at": "2026-12-23T22:00:00Z",
+      "summary": "Alert TD-CVE-2026-1111 — CVE-2026-1111 from NVD (Critical severity, Open status)",
+      "content": "{\"source\":\"NVD\",\"external_id\":\"CVE-2026-1111\",\"title\":\"CVE-2026-1111: json-parser prototype pollution exploited against checkout\",\"severity\":\"Critical\",\"status\":\"Open\",\"url\":\"https://nvd.nist.gov/vuln/detail/CVE-2026-1111\",\"attack_phase\":\"Initial Access\"}",
+      "asset": {
+        "type": "url",
+        "id": "https://nvd.nist.gov/vuln/detail/CVE-2026-1111"
+      },
+      "reference": "https://nvd.nist.gov/vuln/detail/CVE-2026-1111",
+      "metadata": {
+        "source": "NVD",
+        "external_id": "CVE-2026-1111",
+        "severity": "Critical",
+        "status": "Open"
+      },
+      "hash": "sha256:56a2b05d37c7c63176800f01e4f81225a4708a5ddeaaddddc5f1ac2469e48417",
+      "size_bytes": 255
+    },
+    {
+      "schema_version": "0.2",
+      "id": "ev:threatdock-0002",
+      "finding_id": "threatdock:alert:td-ghsa-2026-abcd",
+      "kind": "match",
+      "source_tool": "ThreatDock",
+      "collected_at": "2026-12-23T22:05:00Z",
+      "summary": "Alert TD-GHSA-2026-0001 — GHSA-2026-abcd-efgh from GitHub (High severity, In Progress status)",
+      "content": "{\"source\":\"GitHub\",\"external_id\":\"GHSA-2026-abcd-efgh\",\"title\":\"GHSA-2026-abcd-efgh: malicious postinstall in demo-extension dependency\",\"severity\":\"High\",\"status\":\"In Progress\",\"url\":\"https://github.com/advisories/GHSA-2026-abcd-efgh\",\"attack_phase\":\"Execution\"}",
+      "asset": {
+        "type": "url",
+        "id": "https://github.com/advisories/GHSA-2026-abcd-efgh"
+      },
+      "reference": "https://github.com/advisories/GHSA-2026-abcd-efgh",
+      "metadata": {
+        "source": "GitHub",
+        "external_id": "GHSA-2026-abcd-efgh",
+        "severity": "High",
+        "status": "In Progress"
+      },
+      "hash": "sha256:563e31b58e212355a4f31956eedb6268d21f62eb4564711ce09c4db831f2c1bc",
+      "size_bytes": 263
+    }
+  ],
+  "summary": {
+    "total": 2,
+    "by_status": {
+      "open": 1,
+      "triaged": 1,
+      "in_progress": 0,
+      "resolved": 0,
+      "accepted": 0,
+      "false_positive": 0
+    },
+    "by_severity": {
+      "info": 0,
+      "low": 0,
+      "medium": 0,
+      "high": 1,
+      "critical": 1
+    },
+    "by_priority": {
+      "p1": 1,
+      "p2": 1,
+      "p3": 0,
+      "p4": 0,
+      "unset": 0
+    },
+    "by_retest_status": {
+      "not_requested": 0,
+      "requested": 0,
+      "passed": 0,
+      "failed": 0,
+      "unset": 2
+    }
+  },
+  "attributes": {
+    "engagement": "acme-q4-2026",
+    "mapping": "ThreatDock alert rows mapped to security-findings v0.2 alert findings; evidence holds the alert snapshot"
+  }
+}

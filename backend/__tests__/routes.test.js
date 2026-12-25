@@ -40,7 +40,10 @@ describe('Pure service modules (no ESM deps)', () => {
     '../services/fuzzyDedupe',
     '../services/retention',
     '../services/handoffPartitioning',
-    '../services/handoffMigration'
+    '../services/handoffMigration',
+    '../services/securityGraph',
+    '../services/securityGraphStore',
+    '../services/securityGraphService'
   ])('%s loads without error', (modulePath) => {
     const mod = require(path.resolve(__dirname, modulePath));
     expect(mod).toBeDefined();
@@ -80,7 +83,14 @@ describe('Route authorization boundaries', () => {
     ['assets.js', "router.post('/', requireRole('editor')"],
     ['assets.js', "router.delete('/:id', requireRole('admin')"],
     ['users.js', "router.get('/', requireRole('admin')"],
-    ['users.js', "router.post('/', requireRole('admin')"]
+    ['users.js', "router.post('/', requireRole('admin')"],
+    ['graph.js', "router.post('/ingest', requireRole('editor')"],
+    ['graph.js', "router.post('/correlate', requireRole('editor')"],
+    ['graph.js', "router.get('/summary', requireRole('viewer')"],
+    ['graph.js', "router.get('/clusters', requireRole('viewer')"],
+    ['graph.js', "router.get('/clusters/:id', requireRole('viewer')"],
+    ['graph.js', "router.get('/entities/:id', requireRole('viewer')"],
+    ['graph.js', "router.get('/', requireRole('viewer')"]
   ];
 
   test.each(contracts)('%s protects endpoint with %s', (file, declaration) => {

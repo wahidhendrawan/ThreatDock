@@ -13,6 +13,7 @@ import {
 } from './pages/Modules';
 import Settings from './pages/Settings';
 import TriagePage from './components/triage/TriagePage';
+import SecurityGraphPage from './components/graph/SecurityGraphPage';
 
 const API_BASE = '';
 const ALERT_BACKED_ROUTES = new Set([
@@ -564,6 +565,7 @@ function AppContent() {
         <Route path="/" element={<Dashboard alerts={filteredAlerts} authData={authData} />} />
         <Route path="/alerts" element={<AlertsPage alerts={filteredAlerts} total={totalAlerts} page={page} onPageChange={setPage} filters={filtersProps} authData={authData} handlers={{ handleStatusChange, handleAlertUpdate }} />} />
         <Route path="/triage" element={<TriagePage authData={authData} />} />
+        <Route path="/graph" element={<SecurityGraphPage authData={authData} />} />
         <Route path="/hunting" element={<ThreatHunting authData={authData} />} />
         <Route path="/operations" element={<IntelOperations authData={authData} />} />
         <Route path="/status" element={<SystemStatus authData={authData} />} />

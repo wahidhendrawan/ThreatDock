@@ -1,0 +1,518 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/wahidhendrawan/security-findings/main/schema/finding.schema.json",
+  "title": "Security Finding",
+  "description": "A single security finding in the shared security-findings format. One finding answers: what was observed, on which asset, how severe it is, where it is in its lifecycle, and which evidence records support it. Version 0.2 adds the triage/SLA/retest, vulnerability-scoring (CVSS, EPSS, KEV), ticket, and before/after fields used by VulnBoard, Forensis, ThreatDock, and PagerWesi. A record with schema_version '0.1' stays valid under this schema and is limited to the v0.1 fields; the v0.2-only fields require schema_version '0.2'. Fields that are specific to one tool belong in the attributes bag; unknown top-level fields are rejected.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "source",
+    "title",
+    "severity",
+    "status",
+    "category",
+    "created_at",
+    "asset",
+    "evidence"
+  ],
+  "properties": {
+    "schema_version": {
+      "enum": ["0.1", "0.2"],
+      "description": "Version of the shared finding/evidence format this record follows. '0.1' records keep the v0.1 shape; '0.2' records may carry the triage, SLA, retest, scoring, ticket, and before/after fields added in v0.2."
+    },
+    "id": {
+      "$ref": "#/$defs/id",
+      "description": "Stable identifier of the finding. It must stay the same when the same issue is reported again by the same tool for the same asset, and must be unique inside a bundle. The adapters use '<tool>:<rule-or-control>:<hash>' so findings from different tools never collide."
+    },
+    "source": {
+      "$ref": "#/$defs/source",
+      "description": "Tool that produced the finding."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "description": "Short human-readable finding title, as the tool names it."
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 8192,
+      "description": "Longer explanation of what was observed and why it matters. Omit when the source tool does not provide one."
+    },
+    "severity": {
+      "enum": ["info", "low", "medium", "high", "critical"],
+      "description": "Severity on the shared five-level scale."
+    },
+    "status": {
+      "enum": [
+        "open",
+        "triaged",
+        "in_progress",
+        "resolved",
+        "accepted",
+        "false_positive"
+      ],
+      "description": "Lifecycle state. 'open' means the finding is current and not yet triaged; 'accepted' is a risk that was accepted; 'false_positive' is a finding that was investigated and dismissed."
+    },
+    "category": {
+      "enum": [
+        "audit",
+        "configuration",
+        "vulnerability",
+        "malware",
+        "secret",
+        "supply_chain",
+        "alert",
+        "other"
+      ],
+      "description": "Coarse classification of the finding. Use 'other' when none of the values fit and keep the tool's own category in attributes."
+    },
+    "created_at": {
+      "$ref": "#/$defs/timestamp",
+      "description": "RFC 3339 timestamp of when the finding was observed. When the source tool records a scan timestamp, use it; otherwise use the adapter run time."
+    },
+    "updated_at": {
+      "$ref": "#/$defs/timestamp",
+      "description": "Optional RFC 3339 timestamp of the last change to this record."
+    },
+    "asset": {
+      "$ref": "#/$defs/asset",
+      "description": "The asset the finding is about: the thing that was scanned (a repository, file, cloud resource, account, host, ...)."
+    },
+    "identifiers": {
+      "$ref": "#/$defs/identifiers",
+      "description": "Well-known identifiers for the finding. Anything tool-specific that does not fit here belongs in attributes."
+    },
+    "evidence": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/id"
+      },
+      "description": "IDs of the evidence records (schema/evidence.schema.json) that support this finding. Every referenced evidence record must be present in the enclosing bundle."
+    },
+    "remediation": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 8192,
+      "description": "Recommended fix or next action. Omit when the source tool provides none; do not invent one."
+    },
+    "references": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "format": "uri",
+        "maxLength": 2048
+      },
+      "description": "Links that help a reader understand or fix the finding (advisory, ATT&CK technique, vendor documentation)."
+    },
+    "impact": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 8192,
+      "description": "v0.2. What happens if the finding is exploited or left unfixed, as the source tool records it (VulnBoard impact). Distinct from description (what was observed) and remediation (what to do); omit when the tool has no separate impact text."
+    },
+    "assignee": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "description": "v0.2. Person or team responsible for triaging and remediating the finding, as the tool records it: username, email address, or team name. Covers VulnBoard owner, Forensis assignee, and ThreatDock assignee."
+    },
+    "priority": {
+      "enum": ["p1", "p2", "p3", "p4"],
+      "description": "v0.2. Triage priority on the shared four-level scale, p1 highest to p4 lowest. ThreatDock records P1-P4; producers lower-case the value and may keep the original in attributes."
+    },
+    "tags": {
+      "type": "array",
+      "maxItems": 32,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "description": "v0.2. Free-form labels attached to the finding for filtering and grouping (ThreatDock tags, engagement labels). Keep duplicates out."
+    },
+    "triaged_at": {
+      "$ref": "#/$defs/timestamp",
+      "description": "v0.2. When the finding was triaged (Forensis triaged_at)."
+    },
+    "triaged_by": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 150,
+      "description": "v0.2. Who made the triage decision (Forensis triaged_by)."
+    },
+    "due_at": {
+      "$ref": "#/$defs/timestamp",
+      "description": "v0.2. Remediation deadline as an RFC 3339 timestamp (VulnBoard dueDate, Forensis due_at, ThreatDock sla_due). A date-only value from the source must be normalised to an end-of-day UTC timestamp by the producer."
+    },
+    "sla": {
+      "$ref": "#/$defs/sla",
+      "description": "v0.2. Optional SLA view. The deadline itself is due_at; sla.state is the derived state at export time."
+    },
+    "triage_note": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 8192,
+      "description": "v0.2. Analyst note recorded during triage (Forensis triage_note). Use remediation_note for progress notes written while remediating."
+    },
+    "remediation_note": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 8192,
+      "description": "v0.2. Progress or work-log note written while remediating the finding (VulnBoard remediationNote). The recommended fix itself belongs in remediation."
+    },
+    "retest_status": {
+      "enum": ["not_requested", "requested", "passed", "failed"],
+      "description": "v0.2. State of the remediation retest: not_requested (default), requested, passed, or failed (VulnBoard retestStatus)."
+    },
+    "retested_at": {
+      "$ref": "#/$defs/timestamp",
+      "description": "v0.2. When the remediation retest was performed (VulnBoard retestedAt)."
+    },
+    "resolved_at": {
+      "$ref": "#/$defs/timestamp",
+      "description": "v0.2. When the finding was resolved (VulnBoard resolvedAt)."
+    },
+    "cvss": {
+      "$ref": "#/$defs/cvss",
+      "description": "v0.2. CVSS base assessment (VulnBoard cvss: version/score/vector/severity)."
+    },
+    "epss": {
+      "$ref": "#/$defs/epss",
+      "description": "v0.2. EPSS exploitation-probability data for the finding's CVE (VulnBoard epss: score/percentile/updated_at)."
+    },
+    "kev": {
+      "$ref": "#/$defs/kev",
+      "description": "v0.2. CISA KEV catalog membership for the finding's CVE (VulnBoard kev: listed/due_at/ransomware)."
+    },
+    "ticket": {
+      "$ref": "#/$defs/ticket",
+      "description": "v0.2. External tracking ticket for the finding (VulnBoard ticket: provider/key/url)."
+    },
+    "before": {
+      "description": "v0.2. State of the asset or control before remediation, as the source tool records it (PagerWesi before). Any JSON value; usually an object such as {\"compliant\": false, \"evidence\": \"public_members=allUsers\"}. Omit when the tool provides none."
+    },
+    "after": {
+      "description": "v0.2. State expected or observed after remediation (PagerWesi after). Any JSON value; usually an object such as {\"compliant\": true, \"recommendation\": \"...\"}. Omit when the tool provides none."
+    },
+    "attributes": {
+      "type": "object",
+      "description": "Tool-specific data that has no shared field. Free-form on purpose: this is the extension bag for the source tool. The adapters put the original tool fields, counters, and context here."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "const": "0.1"
+          }
+        },
+        "required": ["schema_version"]
+      },
+      "then": {
+        "properties": {
+          "impact": false,
+          "assignee": false,
+          "priority": false,
+          "tags": false,
+          "triaged_at": false,
+          "triaged_by": false,
+          "due_at": false,
+          "sla": false,
+          "triage_note": false,
+          "remediation_note": false,
+          "retest_status": false,
+          "retested_at": false,
+          "resolved_at": false,
+          "cvss": false,
+          "epss": false,
+          "kev": false,
+          "ticket": false,
+          "before": false,
+          "after": false
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 timestamp with a UTC offset, for example 2026-12-24T09:54:17.309275Z."
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool"],
+      "properties": {
+        "tool": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Tool name, for example PagerWesi or KalaScan."
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Tool version that produced the finding, when the report or the adapter knows it."
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "maxLength": 2048,
+          "description": "Project URL of the tool."
+        }
+      }
+    },
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "description": "Asset kind. Recommended values: repository, file, directory, cloud_resource, host, container, kubernetes_resource, account, package, web_application, url, network, resource, other."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "description": "Stable identifier of the asset: path, URL, ARN, account id, package name, and so on."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "description": "Optional human-readable name (for example owner/repo)."
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "description": "Optional position inside the asset, for example 'line 42' or 'src/app.py:42'."
+        }
+      }
+    },
+    "identifiers": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cve": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^CVE-[0-9]{4}-[0-9]{4,}$"
+          },
+          "description": "CVE identifiers."
+        },
+        "cwe": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^CWE-[0-9]+$"
+          },
+          "description": "CWE identifiers."
+        },
+        "ghsa": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^GHSA-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4}$"
+          },
+          "description": "GitHub Security Advisory identifiers."
+        },
+        "advisory": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "description": "Other advisory identifiers (vendor bulletin, OSV id, and so on)."
+        },
+        "control_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Control or benchmark identifier, for example PagerWesi's SECRETS-001."
+        },
+        "rule_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "Detection or scanner rule identifier, for example KalaScan's discord-webhook."
+        },
+        "signature_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "Malware/YARA/IDS signature identifier."
+        },
+        "alert_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "Alert or detection identifier from a SIEM/EDR."
+        },
+        "package": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "description": "Affected package name, optionally with a version or ecosystem."
+        }
+      }
+    },
+    "sla": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "state": {
+          "enum": ["none", "on_track", "due_soon", "overdue", "closed"],
+          "description": "Derived SLA state at export time: 'none' has no deadline, 'on_track' is further out than the soon window, 'due_soon' is inside the soon window (24 hours in Forensis), 'overdue' is past due_at, and 'closed' means the finding is in a closed status so the clock no longer runs."
+        },
+        "policy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Optional SLA policy the deadline follows, for example 'critical: 7 days' or 'p1: 24h'."
+        }
+      },
+      "description": "SLA view for the finding. The deadline is due_at; state is derived by the producer at export time and becomes stale if the bundle is read later. Consumers that need a live state must recompute it from due_at and the current time."
+    },
+    "cvss": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "score"],
+      "properties": {
+        "version": {
+          "enum": ["2.0", "3.0", "3.1", "4.0"],
+          "description": "CVSS version of the score and vector."
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10,
+          "description": "CVSS base score, 0.0 to 10.0."
+        },
+        "vector": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^(CVSS:[234]\\.[0-9]/)?[A-Za-z]{1,3}:[A-Za-z0-9]{1,2}(/[A-Za-z]{1,3}:[A-Za-z0-9]{1,2}){5,}$",
+          "description": "CVSS vector string, with or without the CVSS:<version>/ prefix, for example CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H."
+        },
+        "severity": {
+          "enum": ["none", "low", "medium", "high", "critical"],
+          "description": "CVSS qualitative severity rating for score. For CVSS 3.x and 4.0 the rating follows the standard bands (none 0.0, low 0.1-3.9, medium 4.0-6.9, high 7.0-8.9, critical 9.0-10.0); scripts/validate.py checks the pairing."
+        }
+      },
+      "description": "CVSS base assessment (VulnBoard cvss: version/score/vector/severity). Omit the object when the source has no scored assessment; a vector without a version or score stays in attributes."
+    },
+    "epss": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["score"],
+      "properties": {
+        "score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "EPSS probability that the vulnerability is exploited in the wild, 0.0 to 1.0."
+        },
+        "percentile": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "EPSS percentile rank among all scored CVEs, 0.0 to 1.0."
+        },
+        "updated_at": {
+          "$ref": "#/$defs/timestamp",
+          "description": "When the EPSS feed that produced the score was published or applied."
+        }
+      },
+      "description": "EPSS exploitation-probability data for the finding's CVE (VulnBoard epss: score/percentile/updated_at)."
+    },
+    "kev": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["listed"],
+      "properties": {
+        "listed": {
+          "type": "boolean",
+          "description": "True when the finding's CVE is in the CISA Known Exploited Vulnerabilities catalog."
+        },
+        "due_at": {
+          "$ref": "#/$defs/timestamp",
+          "description": "CISA KEV remediation due date, when listed (VulnBoard kevDueDate)."
+        },
+        "ransomware": {
+          "type": "boolean",
+          "description": "True when CISA KEV marks the vulnerability as used in known ransomware campaigns."
+        }
+      },
+      "description": "CISA KEV catalog membership for the finding's CVE (VulnBoard kev: listed/due_at/ransomware). due_at and ransomware are only meaningful when listed is true."
+    },
+    "ticket": {
+      "type": "object",
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": ["url"],
+          "properties": {
+            "url": {}
+          }
+        },
+        {
+          "required": ["key"],
+          "properties": {
+            "key": {}
+          }
+        }
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Ticketing system, for example github, jira, or linear."
+        },
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Ticket key or number in the provider's terms, for example SEC-42 or #1234."
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "maxLength": 2048,
+          "description": "Link to the ticket."
+        }
+      },
+      "description": "External tracking ticket for the finding (VulnBoard ticket: provider/key/url). At least key or url must be present."
+    }
+  }
+}

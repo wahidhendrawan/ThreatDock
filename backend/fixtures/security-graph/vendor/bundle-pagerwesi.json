@@ -1,0 +1,397 @@
+{
+  "schema_version": "0.2",
+  "generated_at": "2026-12-24T00:00:00Z",
+  "source": {
+    "tool": "PagerWesi",
+    "version": "0.10.1",
+    "url": "https://github.com/wahidhendrawan/PagerWesi"
+  },
+  "findings": [
+    {
+      "schema_version": "0.2",
+      "id": "pagerwesi:SECRETS-001:1f031effbf44",
+      "source": {
+        "tool": "PagerWesi",
+        "version": "0.10.1",
+        "url": "https://github.com/wahidhendrawan/PagerWesi"
+      },
+      "title": "Hardcoded secret detected",
+      "severity": "critical",
+      "status": "open",
+      "category": "secret",
+      "created_at": "2026-12-24T00:00:00Z",
+      "asset": {
+        "type": "file",
+        "id": "/home/runner/work/demo/demo/src/config.py",
+        "location": "line 1"
+      },
+      "identifiers": {
+        "control_id": "SECRETS-001"
+      },
+      "evidence": [
+        "ev:a08cfe25a69f68d7"
+      ],
+      "remediation": "Remove hardcoded secret; use environment variables or a secrets manager.",
+      "attributes": {
+        "source_status": "fail",
+        "benchmark": "Project baseline v1",
+        "changed": false,
+        "planned": false
+      }
+    },
+    {
+      "schema_version": "0.2",
+      "id": "pagerwesi:SECRETS-001:d105b7e513f5",
+      "source": {
+        "tool": "PagerWesi",
+        "version": "0.10.1",
+        "url": "https://github.com/wahidhendrawan/PagerWesi"
+      },
+      "title": "Hardcoded secret detected",
+      "severity": "critical",
+      "status": "open",
+      "category": "secret",
+      "created_at": "2026-12-24T00:00:00Z",
+      "asset": {
+        "type": "file",
+        "id": "/home/runner/work/demo/demo/src/config.py",
+        "location": "line 3"
+      },
+      "identifiers": {
+        "control_id": "SECRETS-001"
+      },
+      "evidence": [
+        "ev:79b2897f05b604d5"
+      ],
+      "remediation": "Remove hardcoded secret; use environment variables or a secrets manager.",
+      "attributes": {
+        "source_status": "fail",
+        "benchmark": "Project baseline v1",
+        "changed": false,
+        "planned": false
+      }
+    },
+    {
+      "schema_version": "0.2",
+      "id": "pagerwesi:SECRETS-001:d50ca0a6ec96",
+      "source": {
+        "tool": "PagerWesi",
+        "version": "0.10.1",
+        "url": "https://github.com/wahidhendrawan/PagerWesi"
+      },
+      "title": "Hardcoded secret detected",
+      "severity": "critical",
+      "status": "open",
+      "category": "secret",
+      "created_at": "2026-12-24T00:00:00Z",
+      "asset": {
+        "type": "file",
+        "id": "/home/runner/work/demo/demo/src/config.py",
+        "location": "line 4"
+      },
+      "identifiers": {
+        "control_id": "SECRETS-001"
+      },
+      "evidence": [
+        "ev:56b0ba18c249b31b"
+      ],
+      "remediation": "Remove hardcoded secret; use environment variables or a secrets manager.",
+      "attributes": {
+        "source_status": "fail",
+        "benchmark": "Project baseline v1",
+        "changed": false,
+        "planned": false
+      }
+    },
+    {
+      "schema_version": "0.2",
+      "id": "pagerwesi:AWS-CT-001:6182570736ac",
+      "source": {
+        "tool": "PagerWesi",
+        "version": "0.10.1",
+        "url": "https://github.com/wahidhendrawan/PagerWesi"
+      },
+      "title": "A multi-region CloudTrail trail is logging",
+      "severity": "high",
+      "status": "open",
+      "category": "configuration",
+      "created_at": "2026-12-24T00:00:00Z",
+      "asset": {
+        "type": "account",
+        "id": "aws:account:123456789012"
+      },
+      "identifiers": {
+        "control_id": "AWS-CT-001"
+      },
+      "evidence": [
+        "ev:076c0d1ea056c28e"
+      ],
+      "attributes": {
+        "source_status": "error",
+        "benchmark": "Project baseline v1",
+        "changed": false,
+        "planned": false
+      }
+    },
+    {
+      "schema_version": "0.2",
+      "id": "pagerwesi:GCP-STORAGE-001:9f307acff009",
+      "source": {
+        "tool": "PagerWesi",
+        "version": "0.10.1",
+        "url": "https://github.com/wahidhendrawan/PagerWesi"
+      },
+      "title": "Cloud Storage bucket IAM is not public",
+      "severity": "critical",
+      "status": "open",
+      "category": "configuration",
+      "created_at": "2026-12-24T00:00:00Z",
+      "asset": {
+        "type": "cloud_resource",
+        "id": "//storage.googleapis.com/example-assets"
+      },
+      "identifiers": {
+        "control_id": "GCP-STORAGE-001"
+      },
+      "evidence": [
+        "ev:f4252bfa14087763"
+      ],
+      "remediation": "Remove allUsers and allAuthenticatedUsers bucket IAM bindings.",
+      "before": {
+        "compliant": false,
+        "evidence": "public_members=allUsers"
+      },
+      "after": {
+        "compliant": true,
+        "recommendation": "Remove allUsers and allAuthenticatedUsers bucket IAM bindings."
+      },
+      "attributes": {
+        "source_status": "fail",
+        "benchmark": "Project baseline v1",
+        "changed": false,
+        "planned": true
+      }
+    },
+    {
+      "schema_version": "0.2",
+      "id": "pagerwesi:GCP-KMS-001:a0102fd914ce",
+      "source": {
+        "tool": "PagerWesi",
+        "version": "0.10.1",
+        "url": "https://github.com/wahidhendrawan/PagerWesi"
+      },
+      "title": "Cloud KMS symmetric keys rotate",
+      "severity": "medium",
+      "status": "open",
+      "category": "configuration",
+      "created_at": "2026-12-24T00:00:00Z",
+      "asset": {
+        "type": "cloud_resource",
+        "id": "projects/123456789012"
+      },
+      "identifiers": {
+        "control_id": "GCP-KMS-001"
+      },
+      "evidence": [
+        "ev:5359cf8815e8dd95"
+      ],
+      "remediation": "Verify rotation_period and next_rotation_time on Cloud KMS keys.",
+      "attributes": {
+        "source_status": "manual",
+        "benchmark": "Project baseline v1",
+        "changed": false,
+        "planned": false
+      }
+    }
+  ],
+  "evidence": [
+    {
+      "schema_version": "0.2",
+      "id": "ev:a08cfe25a69f68d7",
+      "finding_id": "pagerwesi:SECRETS-001:1f031effbf44",
+      "kind": "match",
+      "source_tool": "PagerWesi",
+      "collected_at": "2026-12-24T00:00:00Z",
+      "summary": "SECRETS-001: pattern=AWS Access Key (redacted)",
+      "content": "pattern=AWS Access Key (redacted)",
+      "asset": {
+        "type": "file",
+        "id": "/home/runner/work/demo/demo/src/config.py",
+        "location": "line 1"
+      },
+      "reference": "/home/runner/work/demo/demo/src/config.py:1",
+      "hash": "sha256:7fbd63d140e8186610355c0fc34dd32ddfa86958466d765ea61076794d8be425",
+      "size_bytes": 33,
+      "metadata": {
+        "control_id": "SECRETS-001",
+        "source_status": "fail",
+        "benchmark": "Project baseline v1"
+      }
+    },
+    {
+      "schema_version": "0.2",
+      "id": "ev:79b2897f05b604d5",
+      "finding_id": "pagerwesi:SECRETS-001:d105b7e513f5",
+      "kind": "match",
+      "source_tool": "PagerWesi",
+      "collected_at": "2026-12-24T00:00:00Z",
+      "summary": "SECRETS-001: pattern=GitHub Token (redacted)",
+      "content": "pattern=GitHub Token (redacted)",
+      "asset": {
+        "type": "file",
+        "id": "/home/runner/work/demo/demo/src/config.py",
+        "location": "line 3"
+      },
+      "reference": "/home/runner/work/demo/demo/src/config.py:3",
+      "hash": "sha256:f01a9fb044b33bb6e8d4cf72596549b87f329a924c33f2356d5479002d38802b",
+      "size_bytes": 31,
+      "metadata": {
+        "control_id": "SECRETS-001",
+        "source_status": "fail",
+        "benchmark": "Project baseline v1"
+      }
+    },
+    {
+      "schema_version": "0.2",
+      "id": "ev:56b0ba18c249b31b",
+      "finding_id": "pagerwesi:SECRETS-001:d50ca0a6ec96",
+      "kind": "match",
+      "source_tool": "PagerWesi",
+      "collected_at": "2026-12-24T00:00:00Z",
+      "summary": "SECRETS-001: pattern=Private Key (redacted)",
+      "content": "pattern=Private Key (redacted)",
+      "asset": {
+        "type": "file",
+        "id": "/home/runner/work/demo/demo/src/config.py",
+        "location": "line 4"
+      },
+      "reference": "/home/runner/work/demo/demo/src/config.py:4",
+      "hash": "sha256:109c127440ce062070f1ed6858f3d4a355187f5a9506820c4b630d269b9dbe79",
+      "size_bytes": 30,
+      "metadata": {
+        "control_id": "SECRETS-001",
+        "source_status": "fail",
+        "benchmark": "Project baseline v1"
+      }
+    },
+    {
+      "schema_version": "0.2",
+      "id": "ev:076c0d1ea056c28e",
+      "finding_id": "pagerwesi:AWS-CT-001:6182570736ac",
+      "kind": "log",
+      "source_tool": "PagerWesi",
+      "collected_at": "2026-12-24T00:00:00Z",
+      "summary": "AWS-CT-001: AccessDenied",
+      "content": "AccessDenied",
+      "asset": {
+        "type": "account",
+        "id": "aws:account:123456789012"
+      },
+      "reference": "aws:account:123456789012",
+      "hash": "sha256:a90915368bf8f558c4e36c8ecaa2733cc8538f98cc70dde1ffae2999d8b2bb20",
+      "size_bytes": 12,
+      "metadata": {
+        "control_id": "AWS-CT-001",
+        "source_status": "error",
+        "benchmark": "Project baseline v1"
+      }
+    },
+    {
+      "schema_version": "0.2",
+      "id": "ev:f4252bfa14087763",
+      "finding_id": "pagerwesi:GCP-STORAGE-001:9f307acff009",
+      "kind": "match",
+      "source_tool": "PagerWesi",
+      "collected_at": "2026-12-24T00:00:00Z",
+      "summary": "GCP-STORAGE-001: public_members=allUsers",
+      "content": "public_members=allUsers",
+      "asset": {
+        "type": "cloud_resource",
+        "id": "//storage.googleapis.com/example-assets"
+      },
+      "reference": "//storage.googleapis.com/example-assets",
+      "hash": "sha256:2a5ac15774561616889a04ee214a374daaf2f41fd4dbd94213cbbcb953cac7ed",
+      "size_bytes": 23,
+      "metadata": {
+        "control_id": "GCP-STORAGE-001",
+        "source_status": "fail",
+        "benchmark": "Project baseline v1"
+      }
+    },
+    {
+      "schema_version": "0.2",
+      "id": "ev:5359cf8815e8dd95",
+      "finding_id": "pagerwesi:GCP-KMS-001:a0102fd914ce",
+      "kind": "log",
+      "source_tool": "PagerWesi",
+      "collected_at": "2026-12-24T00:00:00Z",
+      "summary": "GCP-KMS-001: list_locations operation is unavailable in this SDK version",
+      "content": "list_locations operation is unavailable in this SDK version",
+      "asset": {
+        "type": "cloud_resource",
+        "id": "projects/123456789012"
+      },
+      "reference": "projects/123456789012",
+      "hash": "sha256:774e6692aac1b7ada5b8fb1098077e187e466e680eb7e57e4041d504ee6686c6",
+      "size_bytes": 59,
+      "metadata": {
+        "control_id": "GCP-KMS-001",
+        "source_status": "manual",
+        "benchmark": "Project baseline v1"
+      }
+    }
+  ],
+  "summary": {
+    "total": 6,
+    "by_status": {
+      "open": 6,
+      "triaged": 0,
+      "in_progress": 0,
+      "resolved": 0,
+      "accepted": 0,
+      "false_positive": 0
+    },
+    "by_severity": {
+      "info": 0,
+      "low": 0,
+      "medium": 1,
+      "high": 1,
+      "critical": 4
+    },
+    "by_priority": {
+      "p1": 0,
+      "p2": 0,
+      "p3": 0,
+      "p4": 0,
+      "unset": 6
+    },
+    "by_retest_status": {
+      "not_requested": 0,
+      "requested": 0,
+      "passed": 0,
+      "failed": 0,
+      "unset": 6
+    }
+  },
+  "attributes": {
+    "report_summary": {
+      "pass": 2,
+      "fail": 4,
+      "error": 1,
+      "skip": 1,
+      "manual": 1
+    },
+    "filter": {
+      "included_source_statuses": [
+        "fail",
+        "error",
+        "manual"
+      ],
+      "excluded_source_statuses": {
+        "pass": 2,
+        "skip": 1
+      }
+    },
+    "timestamp_source": "option"
+  }
+}

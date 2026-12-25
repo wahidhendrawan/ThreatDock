@@ -1,0 +1,254 @@
+{
+  "schema_version": "0.2",
+  "generated_at": "2026-12-24T09:00:00Z",
+  "source": {
+    "tool": "VulnBoard",
+    "version": "0.6.0",
+    "url": "https://github.com/wahidhendrawan/VulnBoard"
+  },
+  "findings": [
+    {
+      "schema_version": "0.2",
+      "id": "vulnboard:VULN-2026-1111:9f2c1a",
+      "source": {
+        "tool": "VulnBoard",
+        "version": "0.6.0",
+        "url": "https://github.com/wahidhendrawan/VulnBoard"
+      },
+      "title": "Prototype pollution in json-parser via checkout API",
+      "description": "The checkout service merges request JSON with json-parser 1.2.3, which is vulnerable to prototype pollution (CVE-2026-1111).",
+      "impact": "An unauthenticated caller can modify Object.prototype and bypass the role check on the checkout API.",
+      "severity": "critical",
+      "status": "in_progress",
+      "category": "vulnerability",
+      "created_at": "2026-12-20T09:00:00Z",
+      "updated_at": "2026-12-24T08:15:00Z",
+      "triaged_at": "2026-12-20T11:30:00Z",
+      "triaged_by": "analyst@example.com",
+      "asset": {
+        "type": "web_application",
+        "id": "https://shop.acme.example",
+        "name": "acme/shop",
+        "location": "https://shop.acme.example/api/checkout"
+      },
+      "identifiers": {
+        "cve": [
+          "CVE-2026-1111"
+        ],
+        "cwe": [
+          "CWE-1321"
+        ],
+        "package": "json-parser@1.2.3"
+      },
+      "evidence": [
+        "ev:vulnboard-0001"
+      ],
+      "remediation": "Upgrade json-parser to 1.2.4 and reject prototype-polluting keys at the API boundary.",
+      "references": [
+        "https://example.com/advisories/CVE-2026-1111"
+      ],
+      "assignee": "sre-oncall@example.com",
+      "priority": "p1",
+      "tags": [
+        "cve",
+        "dependency",
+        "internet-facing"
+      ],
+      "due_at": "2026-12-27T17:00:00Z",
+      "sla": {
+        "state": "on_track",
+        "policy": "critical: 7 days"
+      },
+      "triage_note": "Reachable without authentication from the public checkout API; exploit attempt seen in the logs.",
+      "retest_status": "not_requested",
+      "cvss": {
+        "version": "3.1",
+        "score": 9.8,
+        "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        "severity": "critical"
+      },
+      "epss": {
+        "score": 0.91,
+        "percentile": 0.99,
+        "updated_at": "2026-12-23T00:00:00Z"
+      },
+      "kev": {
+        "listed": true,
+        "due_at": "2026-12-30T00:00:00Z",
+        "ransomware": true
+      },
+      "ticket": {
+        "provider": "github",
+        "key": "#482",
+        "url": "https://github.com/acme/shop/issues/482"
+      },
+      "attributes": {
+        "engagement": "acme-q4-2026",
+        "scanner": "vulnboard",
+        "asset_criticality": "high",
+        "exposure": "internet-facing",
+        "first_seen": "2026-12-20T09:00:00Z"
+      }
+    },
+    {
+      "schema_version": "0.2",
+      "id": "vulnboard:VULN-2026-1112:4b7d0e",
+      "source": {
+        "tool": "VulnBoard",
+        "version": "0.6.0",
+        "url": "https://github.com/wahidhendrawan/VulnBoard"
+      },
+      "title": "Reflected XSS in product search",
+      "description": "The q parameter is rendered into the product search results without output encoding.",
+      "impact": "A crafted link can execute script in a victim session and read cart and profile data.",
+      "severity": "high",
+      "status": "open",
+      "category": "vulnerability",
+      "created_at": "2026-12-22T13:20:00Z",
+      "updated_at": "2026-12-23T10:00:00Z",
+      "triaged_at": "2026-12-22T14:00:00Z",
+      "triaged_by": "analyst@example.com",
+      "asset": {
+        "type": "web_application",
+        "id": "https://shop.acme.example",
+        "name": "acme/shop",
+        "location": "https://shop.acme.example/search"
+      },
+      "identifiers": {
+        "cwe": [
+          "CWE-79"
+        ],
+        "package": "acme-shop-web@2.4.0"
+      },
+      "evidence": [
+        "ev:vulnboard-0002"
+      ],
+      "remediation": "Encode reflected values in the search template and add a CSP.",
+      "references": [
+        "https://example.com/advisories/acme-shop-xss"
+      ],
+      "assignee": "appsec@example.com",
+      "priority": "p2",
+      "tags": [
+        "xss",
+        "internet-facing"
+      ],
+      "due_at": "2027-01-05T17:00:00Z",
+      "sla": {
+        "state": "on_track",
+        "policy": "high: 14 days"
+      },
+      "retest_status": "not_requested",
+      "cvss": {
+        "version": "3.1",
+        "score": 8.1,
+        "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        "severity": "high"
+      },
+      "epss": {
+        "score": 0.12,
+        "percentile": 0.62,
+        "updated_at": "2026-12-23T00:00:00Z"
+      },
+      "kev": {
+        "listed": false
+      },
+      "ticket": {
+        "provider": "github",
+        "key": "#483",
+        "url": "https://github.com/acme/shop/issues/483"
+      },
+      "attributes": {
+        "engagement": "acme-q4-2026",
+        "scanner": "vulnboard",
+        "asset_criticality": "high",
+        "exposure": "internet-facing"
+      }
+    }
+  ],
+  "evidence": [
+    {
+      "schema_version": "0.2",
+      "id": "ev:vulnboard-0001",
+      "finding_id": "vulnboard:VULN-2026-1111:9f2c1a",
+      "kind": "reference",
+      "source_tool": "VulnBoard",
+      "collected_at": "2026-12-20T09:00:00Z",
+      "summary": "Advisory CVE-2026-1111: json-parser 1.2.3 prototype pollution",
+      "content": "json-parser@1.2.3 is vulnerable to prototype pollution via recursive merge of untrusted JSON. Fixed in 1.2.4. CWE-1321.",
+      "asset": {
+        "type": "web_application",
+        "id": "https://shop.acme.example",
+        "name": "acme/shop",
+        "location": "https://shop.acme.example/api/checkout"
+      },
+      "reference": "https://example.com/advisories/CVE-2026-1111",
+      "metadata": {
+        "cve": "CVE-2026-1111",
+        "package": "json-parser@1.2.3",
+        "ecosystem": "npm"
+      },
+      "hash": "sha256:efa36869e95cfa5630dcfa014e4ba7c18aec583a26ec9c38d8800d1060afc953",
+      "size_bytes": 119
+    },
+    {
+      "schema_version": "0.2",
+      "id": "ev:vulnboard-0002",
+      "finding_id": "vulnboard:VULN-2026-1112:4b7d0e",
+      "kind": "http_exchange",
+      "source_tool": "VulnBoard",
+      "collected_at": "2026-12-22T13:20:00Z",
+      "summary": "Search endpoint reflected a script payload in the response body",
+      "content": "GET /search?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E HTTP/1.1\nHost: shop.acme.example\n\nHTTP/1.1 200 OK\n...<div class=\"result\"><h2>&lt;script&gt;... rendered unescaped</h2></div>",
+      "asset": {
+        "type": "web_application",
+        "id": "https://shop.acme.example",
+        "name": "acme/shop",
+        "location": "https://shop.acme.example/search"
+      },
+      "reference": "https://shop.acme.example/search?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E",
+      "metadata": {
+        "cwe": "CWE-79",
+        "authenticated": false
+      },
+      "hash": "sha256:3c14c2870c9c5d981991b26f0379157d45829ba38e18f7902cf182bcac47fe02",
+      "size_bytes": 174
+    }
+  ],
+  "summary": {
+    "total": 2,
+    "by_status": {
+      "open": 1,
+      "triaged": 0,
+      "in_progress": 1,
+      "resolved": 0,
+      "accepted": 0,
+      "false_positive": 0
+    },
+    "by_severity": {
+      "info": 0,
+      "low": 0,
+      "medium": 0,
+      "high": 1,
+      "critical": 1
+    },
+    "by_priority": {
+      "p1": 1,
+      "p2": 1,
+      "p3": 0,
+      "p4": 0,
+      "unset": 0
+    },
+    "by_retest_status": {
+      "not_requested": 2,
+      "requested": 0,
+      "passed": 0,
+      "failed": 0,
+      "unset": 0
+    }
+  },
+  "attributes": {
+    "engagement": "acme-q4-2026",
+    "mapping": "VulnBoard vulnerability rows mapped to security-findings v0.2 (CVSS/EPSS/KEV dry-run data)"
+  }
+}

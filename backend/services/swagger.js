@@ -6,7 +6,7 @@ const swaggerSpec = {
   info: {
     title: 'ThreatDock API',
     version: '1.0.0',
-    description: 'Centralized Threat Intelligence Platform API — manage alerts, assets, intel operations, and more. Alerts are also exposed through a read-only TAXII 2.1 / STIX 2.1 server at /taxii2/ (see docs/STIX_TAXII.md).'
+    description: 'Centralized Threat Intelligence Platform API — manage alerts, assets, intel operations, and more. Alerts are also exposed through a read-only TAXII 2.1 / STIX 2.1 server at /taxii2/ (see docs/STIX_TAXII.md). The Unified Security Graph correlates security-findings v0.1/v0.2 bundles at /api/graph (see docs/SECURITY_GRAPH.md).'
   },
   servers: [{ url: '/', description: 'ThreatDock API' }],
   components: {
@@ -719,6 +719,127 @@ const swaggerSpec = {
           '400': { description: 'Invalid target, days or unknown field' },
           '401': { description: 'Unauthorized' },
           '403': { description: 'Requires admin role' }
+        }
+      }
+    },
+    '/api/graph/ingest': {
+      post: {
+        summary: 'Ingest security-findings v0.1/v0.2 bundle(s) into the unified graph',
+        tags: ['Security Graph'],
+        security: [{ bearerAuth: [] }],
+        description: 'Accepts a bundle, an array of bundles, { bundle } or { bundles }. Every bundle is validated (vendored v0.2 JSON Schema + referential/summary/cross-field rules) before anything is stored; the request is atomic. Requires the editor role. Limits: 20 bundles, 2000 findings and 5000 evidence records per bundle, 5000 findings per request, 10000 findings per tenant.',
+        requestBody: {
+          content: {
+            'application/json': {
+              schema: { oneOf: [{ type: 'object' }, { type: 'array', items: { type: 'object' } }, { type: 'object', properties: { bundle: { type: 'object' }, bundles: { type: 'array', items: { type: 'object' } } } }] }
+            }
+          }
+        },
+        responses: {
+          '200': { description: 'Ingest counters, bundle results and cluster summaries' },
+          '400': { description: 'Bundle validation failed (details[] lists bundle index, tool, schema version and errors)' },
+          '401': { description: 'Unauthorized' },
+          '403': { description: 'Requires editor role' },
+          '413': { description: 'Payload exceeds configured size limits' }
+        }
+      }
+    },
+    '/api/graph/correlate': {
+      post: {
+        summary: 'Recompute correlation clusters and risk scores for the tenant',
+        tags: ['Security Graph'],
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': { description: 'Cluster counters, updated entity count and cluster list' },
+          '401': { description: 'Unauthorized' },
+          '403': { description: 'Requires editor role' }
+        }
+      }
+    },
+    '/api/graph/summary': {
+      get: {
+        summary: 'Unified Security Graph tenant overview',
+        tags: ['Security Graph'],
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': { description: 'Entity/edge/cluster counts, findings by severity/status/category/source/schema version, risk bands, top findings/clusters, recent ingestions' },
+          '401': { description: 'Unauthorized' }
+        }
+      }
+    },
+    '/api/graph': {
+      get: {
+        summary: 'Filtered Security Graph subgraph',
+        tags: ['Security Graph'],
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'source', in: 'query', schema: { type: 'string' }, description: 'Source tool name (case-insensitive)' },
+          { name: 'type', in: 'query', schema: { type: 'string' }, description: 'Comma-separated entity types: finding, asset, identifier, ioc, technique, evidence' },
+          { name: 'kind', in: 'query', schema: { type: 'string' }, description: 'Comma-separated node kinds (e.g. cve,ghsa or ip,url)' },
+          { name: 'severity', in: 'query', schema: { type: 'string', enum: ['info', 'low', 'medium', 'high', 'critical'] } },
+          { name: 'asset', in: 'query', schema: { type: 'string' } },
+          { name: 'identifier', in: 'query', schema: { type: 'string' }, description: 'Exact CVE/GHSA/advisory value' },
+          { name: 'ioc', in: 'query', schema: { type: 'string' } },
+          { name: 'technique', in: 'query', schema: { type: 'string' }, description: 'ATT&CK id prefix' },
+          { name: 'cluster', in: 'query', schema: { type: 'string' }, description: 'Cluster id or cluster_key' },
+          { name: 'search', in: 'query', schema: { type: 'string' } },
+          { name: 'min_risk', in: 'query', schema: { type: 'number', minimum: 0, maximum: 100 } },
+          { name: 'include_evidence', in: 'query', schema: { type: 'string', enum: ['true', 'false'], default: 'true' } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 260, maximum: 600 } },
+          { name: 'edge_limit', in: 'query', schema: { type: 'integer', default: 1600, maximum: 3000 } }
+        ],
+        responses: {
+          '200': { description: 'Nodes, edges and meta (matched/included findings, truncation, available facets)' },
+          '400': { description: 'Invalid graph query' },
+          '401': { description: 'Unauthorized' }
+        }
+      }
+    },
+    '/api/graph/entities/{id}': {
+      get: {
+        summary: 'Entity detail with neighbours, finding/evidence and clusters',
+        tags: ['Security Graph'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          '200': { description: 'Entity view, neighbours, clusters, finding (when applicable), related findings and evidence content' },
+          '400': { description: 'Invalid entity id' },
+          '401': { description: 'Unauthorized' },
+          '404': { description: 'Entity not found in the authenticated tenant' }
+        }
+      }
+    },
+    '/api/graph/clusters': {
+      get: {
+        summary: 'List correlation clusters',
+        tags: ['Security Graph'],
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'source', in: 'query', schema: { type: 'string' } },
+          { name: 'kind', in: 'query', schema: { type: 'string', enum: ['cross_tool', 'same_tool'] } },
+          { name: 'min_sources', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 20, default: 1 } },
+          { name: 'min_risk', in: 'query', schema: { type: 'number', minimum: 0, maximum: 100 } },
+          { name: 'search', in: 'query', schema: { type: 'string' } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 60, maximum: 200 } }
+        ],
+        responses: {
+          '200': { description: 'Cluster summaries with signals, duplicate groups, finding previews and totals' },
+          '400': { description: 'Invalid cluster query' },
+          '401': { description: 'Unauthorized' }
+        }
+      }
+    },
+    '/api/graph/clusters/{id}': {
+      get: {
+        summary: 'Correlation cluster detail',
+        tags: ['Security Graph'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          '200': { description: 'Cluster signals, risk breakdown, duplicate candidates, member findings and linked entities' },
+          '400': { description: 'Invalid cluster id' },
+          '401': { description: 'Unauthorized' },
+          '404': { description: 'Cluster not found in the authenticated tenant' }
         }
       }
     },

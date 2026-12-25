@@ -72,6 +72,7 @@ ThreatDock is designed to centralize and automate the workflow of Security Opera
 - **Alert Triage & Fatigue Control**: Validate triage fields, bulk-update up to 500 alerts, snooze/suppress noisy alerts with an expiring reason, and track the actionable backlog, aging, SLA risk and noisiest sources (`GET /api/alerts/fatigue`).
 - **Duplicate / Correlation Clusters**: Group alerts that share a CVE, GHSA or normalised title across sources and triage the whole cluster in one call (`GET /api/alerts/groups`, `POST /api/alerts/triage` with `group_key`). Opt-in fuzzy mode (`mode=fuzzy`) clusters paraphrased title-only alerts and attaches them to a matching CVE/GHSA anchor.
 - **Standard Export & Case Handoff**: Export alerts as a `security-findings` v0.1 bundle, JSON or CSV, and hand a case off to GolekThreat, Forensis or a generic webhook with retry (`GET /api/alerts/export`, `POST /api/alerts/handoff`).
+- **Unified Security Graph v0**: Ingest `security-findings` v0.1/v0.2 bundles from Forensis, KalaScan, VulnBoard, PagerWesi, ThreatDock, GolekThreat and other tools; normalize findings, assets, CVE/GHSA/advisory identifiers, IOCs, ATT&CK techniques and evidence into one tenant-scoped graph; correlate cross-tool findings by shared asset/identifier/IOC/TTP; dedupe candidates; score risk (severity + CVSS/EPSS/KEV + exposure); explore it in the **Security Graph** UI (`POST /api/graph/ingest`, `GET /api/graph`, `GET /api/graph/summary`, `GET /api/graph/entities/:id`, `GET /api/graph/clusters`).
 - **Operational Intel Health**: Collector health dashboard, ingestion history, IOC registry, and cross-source correlations.
 - **Context-Rich Threat Analysis**: Visual MITRE ATT&CK distribution and deep correlation mapping.
 - **Dynamic Configuration**: UI-driven API key management with active validation status.
@@ -245,6 +246,67 @@ retry a case handoff. Per-alert snoozing lives in the expanded alert panel on
 
 ---
 
+## 🕸️ Unified Security Graph (v0)
+
+The **Security Graph** (sidebar → **Security Graph**, `/graph`) turns
+`security-findings` bundles from multiple tools into one correlated graph. It
+accepts both **v0.1** and **v0.2** bundles (validated against the vendored v0.2
+JSON Schemas plus the upstream validator's referential-integrity, summary and
+cross-field rules) and works with any producer of the shared format — the
+fixtures cover Forensis, KalaScan, VulnBoard, PagerWesi, ThreatDock,
+GolekThreat and ExampleTriage.
+
+- **Normalization**: `finding`, `asset`, `identifier` (CVE/GHSA/advisory/CWE/
+  package and tool-local ids), `ioc` (from `attributes.iocs`/`indicators`),
+  `technique` (from TTP attributes and ATT&CK references) and `evidence` nodes;
+  edges `finding→asset/identifier/ioc/technique/evidence`, `evidence→asset` and
+  `evidence_related` for identical content hashes. IOC/TTP data comes only from
+  what the source recorded (KalaScan IP IOCs are canonicalised by host so a
+  plain-IP Forensis alert correlates with a KalaScan URL-form IOC).
+- **Correlation**: findings from different tools are linked transitively when
+  they share an asset, CVE/GHSA/advisory, IOC or ATT&CK technique (techniques
+  on more than 25 findings are ignored to avoid over-merging). Components with
+  ≥ 2 findings become clusters with signals, sources, member findings and
+  dedupe candidates; singletons stay unclustered.
+- **Risk scoring**: explainable 0–100 score from severity, CVSS, EPSS, KEV
+  (v0.2), exposure/asset context and status factor; clusters add a corroboration
+  bonus (+5 per additional source, max +15). Every score carries a breakdown.
+- **Idempotent ingest**: deterministic entity/edge ids, transactional merge,
+  `created/updated/unchanged` counters, legacy v0.1 replays never downgrade a
+  stored v0.2 record, and re-ingesting the same bundles is a no-op.
+
+```bash
+# Ingest any v0.1/v0.2 bundle, an array, or {"bundles":[...]} (editor role)
+curl -X POST http://localhost:5002/api/graph/ingest \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  --data-binary @backend/fixtures/security-graph/vulnboard-shop-cve.v0.2.json
+
+# Summary: counts, sources, schema versions, risk bands, top clusters, ingestions
+curl -H "Authorization: Bearer $TOKEN" http://localhost:5002/api/graph/summary
+
+# Filtered subgraph + entity detail + clusters
+curl -H "Authorization: Bearer $TOKEN" \
+  "http://localhost:5002/api/graph?identifier=CVE-2026-1111&type=finding,asset,identifier,ioc,technique"
+curl -H "Authorization: Bearer $TOKEN" http://localhost:5002/api/graph/entities/<entity-id>
+curl -H "Authorization: Bearer $TOKEN" "http://localhost:5002/api/graph/clusters?kind=cross_tool"
+
+# Recompute clusters/risk after weight or data changes (editor role)
+curl -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{}' http://localhost:5002/api/graph/correlate
+```
+
+`backend/fixtures/security-graph/` ships 9 bundles (read-only upstream examples
+plus a ThreatDock multi-source scenario) that produce **26 findings, 181 edges
+and 3 clusters (2 cross-tool)** — including a 14-finding `acme/demo-extension`
+cluster linked through the repository/host assets, C2 IOC `203.0.113.10`, the
+Discord webhook URL, ATT&CK T1567.004/T1105/T1552/T1071 and GHSA-2026-abcd-efgh.
+The CI smoke workflow ingests every fixture through the API, asserts the graph,
+cluster, entity-detail and idempotency contracts, and Playwright drives the
+Security Graph UI. See [docs/SECURITY_GRAPH.md](docs/SECURITY_GRAPH.md) for the
+normalization table, risk model, API/query reference, UI and limitations.
+
+---
+
 ## 📊 Supported Integrations
 | Source | Type | Description | Config |
 | :--- | :--- | :--- | :--- |
@@ -302,6 +364,13 @@ open http://localhost:3000/api/docs
 | `GET` | `/api/alerts/handoffs` | Recorded case handoffs (metadata) |
 | `GET` | `/api/alerts/handoffs/{id}` | Handoff record with handoff envelope and bundle |
 | `POST` | `/api/alerts/handoffs/{id}/retry` | Redeliver a recorded or failed handoff |
+| `POST` | `/api/graph/ingest` | Ingest `security-findings` v0.1/v0.2 bundle(s) into the unified graph (editor) |
+| `POST` | `/api/graph/correlate` | Recompute correlation clusters and risk scores (editor) |
+| `GET` | `/api/graph/summary` | Graph summary: counts, sources, schema versions, risk bands, top clusters |
+| `GET` | `/api/graph?source=&type=&identifier=&ioc=&technique=&cluster=&search=&limit=` | Filtered graph subgraph (nodes/edges/meta) |
+| `GET` | `/api/graph/entities/{id}` | Entity detail with neighbours, finding/evidence and clusters |
+| `GET` | `/api/graph/clusters` | Correlation clusters (filter by source/kind/min_sources/min_risk/search) |
+| `GET` | `/api/graph/clusters/{id}` | Cluster detail: signals, duplicate candidates, member findings, entities |
 | `GET` | `/taxii2/` | TAXII 2.1 discovery via nginx (backend: `/api/taxii2/`, `/api/v1/taxii2/`) |
 | `GET` | `/taxii2/api/collections/alerts/objects/` | STIX 2.1 objects as a TAXII 2.1 envelope |
 | `GET` | `/api/retention/status` | Admin: retention windows, table sizes and handoff partition state |
@@ -324,6 +393,8 @@ npm test
 ```
 
 Unit tests cover intelligence service (severity normalization, CVE extraction, domain parsing, indicator type detection), in-memory cache module (set/get/TTL/del/flush), job queue (buffered processing), API observability, and frontend UI flows. Alert triage tests additionally validate `security-findings` v0.1 export bundles against the vendored JSON Schemas (AJV 2020-12) and exercise triage, suppression, deterministic and fuzzy dedupe, fatigue, handoff, webhook retry, retention/partition SQL builders and the read-only TAXII 2.1 server over HTTP with an in-memory database fake.
+
+The Security Graph suite (`securityGraph*.test.js` + `graphApi.test.js` + `SecurityGraphPage.test.js` + `Layout.test.js`) covers v0.1/v0.2 validation, multi-source normalization, IOC/TTP extraction, risk scoring, cross-tool correlation, duplicate groups, SQL tenant scoping, transactional/idempotent ingest, RBAC, payload limits, all read endpoints, and the Security Graph UI including ingest, filters, cluster focus and viewer read-only mode. The `E2E Smoke Test` workflow runs the full multi-source fixture flow against PostgreSQL and drives the page with Playwright.
 
 ### Frontend Unit Tests
 ```bash
@@ -350,7 +421,7 @@ E2E_PASSWORD="$AUTH_PASSWORD" \
 npm run test:e2e
 ```
 
-The suite verifies liveness (including a correlation ID response header), the local login form, self-hosted Swagger UI/OpenAPI, authenticated dashboard access, the Settings route, and the authenticated Triage & Handoff workspace.
+The suite verifies liveness (including a correlation ID response header), the local login form, self-hosted Swagger UI/OpenAPI, authenticated dashboard access, the Settings route, the authenticated Triage & Handoff workspace and the Security Graph exploration flow (cluster focus, duplicate candidates, entity detail with evidence).
 
 ### Performance Baseline
 The portable Node.js benchmark exercises public read endpoints and, when `PERF_AUTH_TOKEN` is supplied, protected read endpoints. It reports P50/P95 latency and error rate as JSON. The default acceptance thresholds are **P95 < 500 ms** and **error rate < 1%**; set `PERF_ENFORCE_THRESHOLDS=true` to return a non-zero exit status when either is exceeded.

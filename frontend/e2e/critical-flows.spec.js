@@ -63,3 +63,37 @@ test('configured local administrator can open the triage workspace', async ({ pa
   await expect(page.getByRole('heading', { name: 'Create Case Handoff' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Handoff History' })).toBeVisible();
 });
+
+test('configured local administrator can explore the security graph', async ({ page }) => {
+  test.skip(!process.env.E2E_USERNAME || !process.env.E2E_PASSWORD, 'Set E2E_USERNAME and E2E_PASSWORD to run authenticated flow.');
+
+  await page.goto('/');
+  await page.getByLabel('Username').fill(process.env.E2E_USERNAME);
+  await page.getByLabel('Password').fill(process.env.E2E_PASSWORD);
+  await page.getByRole('button', { name: 'Sign In' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Overview Dashboard' })).toBeVisible();
+  await page.getByRole('link', { name: 'Security Graph' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Unified Security Graph' })).toBeVisible();
+  await expect(page.getByTestId('security-graph-canvas')).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Correlation Clusters/ })).toBeVisible();
+
+  // The smoke workflow ingests the multi-source fixtures before the browser flow:
+  // the cross-tool cluster and its findings must be visible in the UI.
+  const repoCluster = page.locator('[data-testid^="cluster-card-"]').filter({ hasText: 'acme/demo-extension' }).first();
+  await expect(repoCluster).toBeVisible();
+  await repoCluster.click();
+
+  const clusterDetail = page.getByTestId('cluster-detail');
+  await expect(clusterDetail).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'acme/demo-extension' })).toBeVisible();
+  await expect(page.getByText(/Duplicate \/ dedupe candidates/)).toBeVisible();
+  await expect(clusterDetail.getByTestId('duplicate-group').filter({ hasText: 'GHSA-2026-abcd-efgh' })).toBeVisible();
+
+  // Selecting a member finding opens the entity detail with evidence content.
+  await page.locator('[data-testid^="cluster-finding-"]').first().click();
+  await expect(page.getByTestId('entity-detail')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Entity Detail' })).toBeVisible();
+  await expect(page.getByTestId('evidence-content').first()).toBeVisible();
+});
