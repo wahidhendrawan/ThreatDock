@@ -151,12 +151,30 @@ function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
+/**
+ * Lowercase, collapse runs of unsafe characters into single underscores and
+ * trim underscores. Implemented as a linear scan rather than a regex because
+ * the input is producer-controlled and a backtracking pattern would be a ReDoS
+ * risk on long runs of separators.
+ */
 function slug(value, max = 24) {
-  const text = String(value || '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '');
-  return (text || 'unknown').slice(0, max);
+  const input = String(value || '').toLowerCase();
+  let output = '';
+  let pendingUnderscore = false;
+  for (let index = 0; index < input.length; index += 1) {
+    const char = input[index];
+    const code = input.charCodeAt(index);
+    const safe = (code >= 97 && code <= 122) || (code >= 48 && code <= 57);
+    if (safe) {
+      if (pendingUnderscore && output.length > 0) output += '_';
+      pendingUnderscore = false;
+      output += char;
+    } else {
+      pendingUnderscore = output.length > 0;
+    }
+    if (output.length >= max) break;
+  }
+  return output.slice(0, max) || 'unknown';
 }
 
 function truncate(value, max = 240) {
