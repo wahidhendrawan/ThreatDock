@@ -85,10 +85,11 @@ test('configured local administrator can explore the security graph', async ({ p
   await expect(repoCluster).toBeVisible();
   await repoCluster.click();
 
-  await expect(page.getByTestId('cluster-detail')).toBeVisible();
+  const clusterDetail = page.getByTestId('cluster-detail');
+  await expect(clusterDetail).toBeVisible();
   await expect(page.getByRole('heading', { name: 'acme/demo-extension' })).toBeVisible();
   await expect(page.getByText(/Duplicate \/ dedupe candidates/)).toBeVisible();
-  await expect(page.getByText('GHSA-2026-abcd-efgh').first()).toBeVisible();
+  await expect(clusterDetail.getByTestId('duplicate-group').filter({ hasText: 'GHSA-2026-abcd-efgh' })).toBeVisible();
 
   // Selecting a member finding opens the entity detail with evidence content.
   await page.locator('[data-testid^="cluster-finding-"]').first().click();
