@@ -58,8 +58,6 @@ describe('API versioning', () => {
   });
 
   test('TAXII server is mounted and authenticated', async () => {
-    const discovery = await request(app).get('/taxii2/').expect(401);
-    expect(discovery.headers['x-api-version']).toBeUndefined();
     const versioned = await request(app).get('/api/v1/taxii2/').expect(401);
     expect(versioned.headers['x-api-version']).toBe('v1');
     const legacy = await request(app).get('/api/taxii2/').expect(401);

@@ -685,7 +685,7 @@ future month partitions; both are no-ops on a plain table.
 ## 11. STIX 2.1 / TAXII 2.1
 
 The same alerts are exposed read-only as STIX 2.1 through a TAXII 2.1 server at
-`/taxii2/` (and `/api/taxii2/`, `/api/v1/taxii2/`). It reuses the existing
+`/taxii2/` through nginx (backend `/api/taxii2/` and `/api/v1/taxii2/`). It reuses the existing
 JWT/tenant boundary and `viewer` role, supports the `alerts` and
 `active-alerts` collections, `added_after`/`next` paging and `match[...]`
 filters. See [`docs/STIX_TAXII.md`](STIX_TAXII.md) for the endpoint contract,

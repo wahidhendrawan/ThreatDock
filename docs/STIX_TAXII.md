@@ -5,9 +5,9 @@ ThreatDock exposes its tenant-scoped alerts through a read-only
 REST APIs, authentication, RBAC and tenant isolation are unchanged; TAXII
 reuses the same Bearer JWT authentication and `viewer` role.
 
-- Backend direct: `http://localhost:5002/taxii2/`
-- Through the nginx frontend: `http://localhost:3000/taxii2/`
-- Versioned API paths: `/api/taxii2/` (legacy) and `/api/v1/taxii2/`
+- Through the nginx frontend (public): `http://localhost:3000/taxii2/`
+- Backend direct: `http://localhost:5002/api/taxii2/`
+- Versioned API path: `/api/v1/taxii2/`
 
 All TAXII endpoints require `Authorization: Bearer <JWT>`. Discovery is
 authenticated as well, so clients must send the token on every request. The
@@ -18,6 +18,10 @@ unsupported methods) with `Allow: GET`.
 ---
 
 ## 1. TAXII endpoints
+
+Paths below use the public `/taxii2/` prefix exposed by nginx. When calling
+the backend directly, replace `/taxii2/` with `/api/taxii2/` (or
+`/api/v1/taxii2/`); discovery links are generated from the request prefix.
 
 | Method | Path | Response |
 | --- | --- | --- |
@@ -72,21 +76,21 @@ accepted for convenience with generic TAXII clients.
 
 ```bash
 # Get a token through the normal login API, then discover the server
-curl -s http://localhost:5002/taxii2/ \
+curl -s http://localhost:5002/api/taxii2/ \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Accept: application/taxii+json;version=2.1'
 
 # List collections
-curl -s http://localhost:5002/taxii2/api/collections/ \
+curl -s http://localhost:5002/api/taxii2/api/collections/ \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Accept: application/taxii+json;version=2.1'
 
 # Fetch the first page of alerts, then follow the next token
-curl -s 'http://localhost:5002/taxii2/api/collections/alerts/objects/?limit=50' \
+curl -s 'http://localhost:5002/api/taxii2/api/collections/alerts/objects/?limit=50' \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Accept: application/taxii+json;version=2.1'
 
-curl -s 'http://localhost:5002/taxii2/api/collections/alerts/objects/?limit=50&next=<token>' \
+curl -s 'http://localhost:5002/api/taxii2/api/collections/alerts/objects/?limit=50&next=<token>' \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Accept: application/taxii+json;version=2.1'
 ```
@@ -94,8 +98,9 @@ curl -s 'http://localhost:5002/taxii2/api/collections/alerts/objects/?limit=50&n
 ### Client setup (TAXII 2.1)
 
 Point a TAXII 2.1 client at the discovery URL
-`http://<host>:5002/taxii2/` (or `http://<host>:3000/taxii2/` through nginx)
-and configure the same JWT in an `Authorization: Bearer` header. The client
+`http://<host>:3000/taxii2/` (nginx) or `http://<host>:5002/api/taxii2/`
+(backend direct) and configure the same JWT in an `Authorization: Bearer`
+header. The client
 discovers the API Root from `api_roots[0]` and reads `alerts` or
 `active-alerts`. Example with the OpenCTI TAXII connector: create a TAXII
 "collection" feed with the discovery URL above, the collection id `alerts`

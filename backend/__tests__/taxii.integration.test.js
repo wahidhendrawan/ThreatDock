@@ -7,7 +7,7 @@ const { createFakeDb } = require('../test-helpers/fakeDb');
 
 const TAXII_ACCEPT = 'application/taxii+json;version=2.1';
 const TAXII_CONTENT_TYPE = 'application/taxii+json;version=2.1';
-const TAXII = '/taxii2';
+const TAXII = '/api/taxii2';
 
 function seedAlerts() {
   return [
@@ -57,6 +57,7 @@ function seedAlerts() {
 
 function makeApp(db, options = {}) {
   const app = express();
+  app.set('trust proxy', 1);
   app.use(express.json());
   app.use((req, res, next) => {
     if (options.unauthenticated) return next();
@@ -66,8 +67,8 @@ function makeApp(db, options = {}) {
     next();
   });
   const createTaxii = require('../routes/taxii');
-  app.use(TAXII, createTaxii(db, { basePath: TAXII }));
-  app.use('/api/v1/taxii2', createTaxii(db, { basePath: '/api/v1/taxii2' }));
+  app.use('/api/taxii2', createTaxii(db));
+  app.use('/api/v1/taxii2', createTaxii(db));
   return app;
 }
 
@@ -86,14 +87,25 @@ describe('TAXII 2.1 discovery and collections', () => {
     const body = expectTaxii(res);
     expect(body.title).toMatch(/ThreatDock/);
     expect(body.api_roots).toHaveLength(1);
-    expect(body.api_roots[0]).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/taxii2\/api\/$/);
+    expect(body.api_roots[0]).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/api\/taxii2\/api\/$/);
     expect(body.default).toBe(body.api_roots[0]);
+  });
+
+  test('advertises the public /taxii2/ prefix when nginx forwards it', async () => {
+    const res = await request(makeApp(db))
+      .get('/api/taxii2/')
+      .set('Accept', TAXII_ACCEPT)
+      .set('X-Forwarded-Prefix', '/taxii2')
+      .set('X-Forwarded-Host', 'threatdock.example:3000')
+      .set('X-Forwarded-Proto', 'https');
+    const body = expectTaxii(res);
+    expect(body.api_roots).toEqual(['https://threatdock.example:3000/taxii2/api/']);
   });
 
   test('advertises versioned API root paths when mounted under /api/v1', async () => {
     const res = await request(makeApp(db)).get('/api/v1/taxii2/').set('Accept', TAXII_ACCEPT);
     const body = expectTaxii(res);
-    expect(body.api_roots[0]).toMatch(/\/api\/v1\/taxii2\/api\/$/);
+    expect(body.api_roots[0]).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/api\/v1\/taxii2\/api\/$/);
   });
 
   test('serves the API root with versions and max_content_length', async () => {

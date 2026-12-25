@@ -229,6 +229,20 @@ function basePathOf(options) {
   return trimmed.startsWith('/') ? (trimmed || '') : `/${trimmed}`;
 }
 
+function requestBasePath(req, options) {
+  if (options.basePath) return basePathOf(options);
+  // The router is mounted at /api/taxii2 and /api/v1/taxii2; nginx forwards
+  // the public /taxii2/ prefix when it proxies to the versioned backend path.
+  const forwarded = req.get('x-forwarded-prefix');
+  const candidates = [forwarded, req.baseUrl, '/taxii2'];
+  for (const candidate of candidates) {
+    if (candidate && /^\/[A-Za-z0-9_./-]*$/.test(candidate)) {
+      return basePathOf({ basePath: candidate });
+    }
+  }
+  return '/taxii2';
+}
+
 /**
  * @param {object} db database adapter (callback or promise API)
  * @param {object} [options]
@@ -236,7 +250,7 @@ function basePathOf(options) {
  */
 module.exports = function createTaxiiRouter(db, options = {}) {
   const router = express.Router();
-  const basePath = basePathOf(options);
+  const basePath = options.basePath ? basePathOf(options) : null;
 
   router.use(requireRole('viewer'));
   router.use((req, res, next) => {
@@ -254,7 +268,7 @@ module.exports = function createTaxiiRouter(db, options = {}) {
     // public port when ThreatDock is reached through the nginx frontend.
     const host = req.get('x-forwarded-host') || req.get('host') || 'localhost';
     const origin = `${req.protocol}://${host}`;
-    const apiRoot = `${origin}${basePath}/api/`;
+    const apiRoot = `${origin}${requestBasePath(req, options)}/api/`;
     const discovery = {
       title: 'ThreatDock TAXII 2.1 Server',
       description: 'Read-only TAXII 2.1 collections exposing tenant-scoped ThreatDock alerts as STIX 2.1 objects.',

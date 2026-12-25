@@ -765,11 +765,10 @@ const alertsRouter = require('./routes/alerts')(db);
 mountApi('/alerts', apiLimiter, authMiddleware, alertsRouter);
 
 // TAXII 2.1 read-only server (STIX 2.1 conversion of tenant-scoped alerts).
-// Mounted at the conventional /taxii2/ path as well as the versioned API path.
-const createTaxiiRouter = require('./routes/taxii');
-app.use('/taxii2', apiLimiter, authMiddleware, createTaxiiRouter(db, { basePath: '/taxii2' }));
-app.use('/api/taxii2', apiLimiter, apiVersionHeader('legacy'), authMiddleware, createTaxiiRouter(db, { basePath: '/api/taxii2' }));
-app.use('/api/v1/taxii2', apiLimiter, apiVersionHeader('v1'), authMiddleware, createTaxiiRouter(db, { basePath: '/api/v1/taxii2' }));
+// Mounted through the shared API helper so it is rate-limited consistently;
+// nginx exposes the conventional /taxii2/ prefix and forwards it here.
+const taxiiRouter = require('./routes/taxii')(db);
+mountApi('/taxii2', apiLimiter, authMiddleware, taxiiRouter);
 
 // Mount Auth router (Unprotected)
 const authRouter = require('./routes/auth');

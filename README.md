@@ -213,13 +213,13 @@ Alerts are also available read-only through a TAXII 2.1 server that reuses the
 existing JWT authentication and tenant boundary:
 
 ```bash
-curl http://localhost:5002/taxii2/ \
+curl http://localhost:5002/api/taxii2/ \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Accept: application/taxii+json;version=2.1'
 ```
 
-Use the discovery URL `http://<host>:5002/taxii2/` (or
-`http://<host>:3000/taxii2/` through the nginx frontend) with a TAXII 2.1
+Use the discovery URL `http://<host>:3000/taxii2/` (nginx) or
+`http://<host>:5002/api/taxii2/` (backend direct) with a TAXII 2.1
 client, then read the `alerts` or `active-alerts` collection. See
 [docs/STIX_TAXII.md](docs/STIX_TAXII.md) for the endpoint contract, STIX
 mapping, filters and client notes.
@@ -302,7 +302,7 @@ open http://localhost:3000/api/docs
 | `GET` | `/api/alerts/handoffs` | Recorded case handoffs (metadata) |
 | `GET` | `/api/alerts/handoffs/{id}` | Handoff record with handoff envelope and bundle |
 | `POST` | `/api/alerts/handoffs/{id}/retry` | Redeliver a recorded or failed handoff |
-| `GET` | `/taxii2/` | TAXII 2.1 discovery (`/api/taxii2/`, `/api/v1/taxii2/` also mounted) |
+| `GET` | `/taxii2/` | TAXII 2.1 discovery via nginx (backend: `/api/taxii2/`, `/api/v1/taxii2/`) |
 | `GET` | `/taxii2/api/collections/alerts/objects/` | STIX 2.1 objects as a TAXII 2.1 envelope |
 | `GET` | `/api/retention/status` | Admin: retention windows, table sizes and handoff partition state |
 | `POST` | `/api/retention/run` | Admin: run retention for handoffs, alerts, audit or all |
