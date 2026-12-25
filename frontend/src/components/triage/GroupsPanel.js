@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronDown, ChevronUp, Layers, RefreshCw, Send, Search } from 'lucide-react';
 import {
+  DEFAULT_FUZZY_THRESHOLD,
+  FUZZY_THRESHOLD_OPTIONS,
+  GROUP_DEDUPE_MODES,
   formatDateShort,
   formatNumber,
   pluralize
@@ -11,6 +14,7 @@ const GROUP_KIND_LABELS = {
   cve: 'CVE',
   ghsa: 'GHSA',
   title: 'Title',
+  fuzzy: 'Fuzzy',
   alert: 'Singleton'
 };
 
@@ -57,6 +61,7 @@ export default function GroupsPanel({
 
   const groups = data?.groups || [];
   const summary = data?.summary || null;
+  const fuzzyMode = filters.mode === 'fuzzy';
 
   return (
     <section className="card" aria-labelledby="groups-heading">
@@ -66,7 +71,9 @@ export default function GroupsPanel({
             <Layers size={17} style={{ color: 'var(--primary-color)' }} /> Duplicate Clusters
           </h2>
           <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-            Alerts that share a CVE, GHSA or normalised title are grouped so one action covers every source reporting the issue.
+            {fuzzyMode
+              ? 'Fuzzy mode keeps CVE/GHSA clusters exact, clusters paraphrased title-only alerts by similarity and attaches them to a matching advisory cluster.'
+              : 'Alerts that share a CVE, GHSA or normalised title are grouped so one action covers every source reporting the issue.'}
           </p>
         </div>
         {onRefresh && (
@@ -105,6 +112,35 @@ export default function GroupsPanel({
             <option value="all">All alerts (incl. terminal)</option>
           </select>
         </div>
+        <div className="form-group" style={{ minWidth: '190px' }}>
+          <label className="form-label" htmlFor="groups-mode">Dedupe mode</label>
+          <select
+            id="groups-mode"
+            className="form-select"
+            value={filters.mode || 'deterministic'}
+            onChange={event => applyFilters({
+              mode: event.target.value,
+              threshold: filters.threshold || DEFAULT_FUZZY_THRESHOLD
+            })}
+          >
+            {GROUP_DEDUPE_MODES.map(mode => <option key={mode.value} value={mode.value}>{mode.label}</option>)}
+          </select>
+        </div>
+        {fuzzyMode && (
+          <div className="form-group" style={{ minWidth: '140px' }}>
+            <label className="form-label" htmlFor="groups-threshold">Fuzzy threshold</label>
+            <select
+              id="groups-threshold"
+              className="form-select"
+              value={Number(filters.threshold) || DEFAULT_FUZZY_THRESHOLD}
+              onChange={event => applyFilters({ threshold: Number(event.target.value) })}
+            >
+              {FUZZY_THRESHOLD_OPTIONS.map(value => (
+                <option key={value} value={value}>{value.toFixed(2)} similarity</option>
+              ))}
+            </select>
+          </div>
+        )}
         <div className="form-group" style={{ minWidth: '110px' }}>
           <label className="form-label" htmlFor="groups-min-size">Min cluster size</label>
           <select
@@ -155,6 +191,12 @@ export default function GroupsPanel({
           <Badge tone="warning">{formatNumber(summary.clustered_alerts)} alerts clustered</Badge>
           <Badge tone="muted">{formatNumber(summary.singleton_alerts)} singletons</Badge>
           <Badge tone="neutral">scope: {summary.scope}</Badge>
+          {summary.mode === 'fuzzy' && (
+            <Badge tone="primary">fuzzy ≥ {Number(summary.threshold || DEFAULT_FUZZY_THRESHOLD).toFixed(2)}</Badge>
+          )}
+          {summary.mode === 'fuzzy' && summary.attached_alerts > 0 && (
+            <Badge tone="warning">{formatNumber(summary.attached_alerts)} attached to advisory clusters</Badge>
+          )}
           {summary.include_singletons && <Badge tone="neutral">singletons included</Badge>}
           {summary.truncated && <Badge tone="danger">analysis truncated — counts are a lower bound</Badge>}
         </div>
@@ -191,6 +233,7 @@ export default function GroupsPanel({
                       <Badge tone={severityTone(group.severity)}>{group.severity || 'Unknown'}</Badge>
                       {group.priority && <Badge tone="neutral">{group.priority}</Badge>}
                       <Badge tone="neutral">{pluralize(group.size, 'alert')}</Badge>
+                      {group.anchor && <Badge tone="muted">anchor: {group.anchor.key}</Badge>}
                       {group.suppressed > 0 && <Badge tone="warning">{group.suppressed} snoozed</Badge>}
                     </div>
                     <div style={{ marginTop: '0.35rem', fontWeight: 700, fontSize: '0.88rem', overflowWrap: 'anywhere' }}>{group.title}</div>

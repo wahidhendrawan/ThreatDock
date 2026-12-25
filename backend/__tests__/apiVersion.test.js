@@ -57,6 +57,24 @@ describe('API versioning', () => {
     expect(res.headers['x-api-version']).toBe('v1');
   });
 
+  test('TAXII server is mounted and authenticated', async () => {
+    const discovery = await request(app).get('/taxii2/').expect(401);
+    expect(discovery.headers['x-api-version']).toBeUndefined();
+    const versioned = await request(app).get('/api/v1/taxii2/').expect(401);
+    expect(versioned.headers['x-api-version']).toBe('v1');
+    const legacy = await request(app).get('/api/taxii2/').expect(401);
+    expect(legacy.headers['x-api-version']).toBe('legacy');
+  });
+
+  test('retention admin endpoints are mounted and authenticated', async () => {
+    const status = await request(app).get('/api/retention/status').expect(401);
+    expect(status.headers['x-api-version']).toBe('legacy');
+    const run = await request(app).post('/api/retention/run').send({}).expect(401);
+    expect(run.headers['x-api-version']).toBe('legacy');
+    const versioned = await request(app).get('/api/v1/retention/status').expect(401);
+    expect(versioned.headers['x-api-version']).toBe('v1');
+  });
+
   test('Legacy /api/notify requires authentication and keeps the legacy version header', async () => {
     const res = await request(app).post('/api/notify').send({ title: 'test' }).expect(401);
     expect(res.headers['x-api-version']).toBe('legacy');

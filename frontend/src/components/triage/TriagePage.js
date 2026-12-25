@@ -10,7 +10,9 @@ import {
   fetchHandoffs,
   fetchSimpleUsers,
   fetchTriageAlerts,
+  groupQueryParams,
   handoffStatusLabel,
+  DEFAULT_FUZZY_THRESHOLD,
   retryHandoff,
   roleLabel,
   submitBulkTriage,
@@ -26,7 +28,14 @@ import { Badge, Notice } from './TriageUi';
 
 const QUEUE_LIMIT = 100;
 const EMPTY_QUEUE_FILTERS = { severity: '', source: '', status: '', search: '', suppressed: '' };
-const EMPTY_GROUP_FILTERS = { scope: 'active', include_singletons: false, min_size: 2, search: '' };
+const EMPTY_GROUP_FILTERS = {
+  scope: 'active',
+  include_singletons: false,
+  min_size: 2,
+  search: '',
+  mode: 'deterministic',
+  threshold: DEFAULT_FUZZY_THRESHOLD
+};
 const EMPTY_HANDOFF_FILTERS = { status: '', destination: '' };
 
 const TABS = [
@@ -113,7 +122,7 @@ export default function TriagePage({ authData }) {
     setGroupsLoading(true);
     setGroupsError('');
     try {
-      const data = await fetchAlertGroups(authData, { ...groupFilters, min_size: Number(groupFilters.min_size) || 2 });
+      const data = await fetchAlertGroups(authData, groupQueryParams(groupFilters));
       setGroups(data);
     } catch (err) {
       setGroupsError(err.message || 'Failed to load duplicate clusters.');

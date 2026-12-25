@@ -35,7 +35,12 @@ describe('Pure service modules (no ESM deps)', () => {
     '../services/notifications',
     '../services/settingsStore',
     '../services/queue',
-    '../services/dnstwist'
+    '../services/dnstwist',
+    '../services/stix',
+    '../services/fuzzyDedupe',
+    '../services/retention',
+    '../services/handoffPartitioning',
+    '../services/handoffMigration'
   ])('%s loads without error', (modulePath) => {
     const mod = require(path.resolve(__dirname, modulePath));
     expect(mod).toBeDefined();
@@ -69,6 +74,9 @@ describe('Route authorization boundaries', () => {
     ['alerts.js', "router.get('/handoffs', requireRole('viewer')"],
     ['alerts.js', "router.get('/handoffs/:id', requireRole('viewer')"],
     ['alerts.js', "router.post('/handoffs/:id/retry', requireRole('editor')"],
+    ['taxii.js', "router.use(requireRole('viewer'))"],
+    ['retention.js', "router.get('/status', requireRole('admin')"],
+    ['retention.js', "router.post('/run', requireRole('admin')"],
     ['assets.js', "router.post('/', requireRole('editor')"],
     ['assets.js', "router.delete('/:id', requireRole('admin')"],
     ['users.js', "router.get('/', requireRole('admin')"],

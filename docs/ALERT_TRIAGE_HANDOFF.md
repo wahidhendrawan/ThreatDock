@@ -129,6 +129,8 @@ Query parameters:
 | `include_singletons` | `false` | Include clusters of size 1. |
 | `min_size` | `2` | Minimum cluster size when singletons are excluded (2–50). |
 | `limit` | `5000` | Maximum recent alerts analysed (1–5000, ordered by severity then date desc). |
+| `mode` | `deterministic` | `deterministic` (default) or `fuzzy`. |
+| `threshold` | `0.78` | Fuzzy similarity threshold (`0.5`–`0.95`), only used when `mode=fuzzy`. |
 | `severity`, `source`, `status`, `search`, `start`, `end`, `suppressed` | — | Same filters as `GET /api/alerts`. |
 
 Each group reports `group_key`, `kind`, `title`, `size`, `active`, `suppressed`,
@@ -142,6 +144,69 @@ list.
 
 The summary reports `truncated: true` when the analysed window hit `limit`; in
 that case cluster counts are a lower bound over the most recent alerts only.
+
+### Fuzzy dedupe (`mode=fuzzy`)
+
+The default deterministic grouping above is unchanged. Pass `mode=fuzzy` to
+also merge paraphrased headlines that have no shared CVE/GHSA identifier:
+
+```bash
+curl "http://localhost:5002/api/alerts/groups?mode=fuzzy&threshold=0.78" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+How it works:
+
+1. **CVE and GHSA clusters stay deterministic.** Alerts that share a CVE or
+   GHSA are grouped exactly as in default mode, and two different CVE/GHSA
+   groups are never merged with each other.
+2. **Title-only alerts are scored pairwise.** Titles are normalised (CVE,
+   GHSA and RHSA identifiers are stripped first, then punctuation and
+   stopwords), token stems are compared with a containment-weighted overlap
+   and character trigrams: `score = overlap * (0.75 + 0.25 * trigram_dice)`.
+   Pairs at or above `threshold` are merged with union-find.
+3. **Matching title clusters attach to an advisory anchor.** A title-only
+   cluster whose best member-to-member similarity against a CVE/GHSA group
+   clears `threshold` is merged into that group (best score wins, ties break
+   on the stronger key). A weak cluster attaches to at most one anchor, so
+   distinct CVEs are never joined through a paraphrased headline.
+4. **Mixed clusters get a `fuzzy:<percent>:<digest>` key.** A cluster that
+   differs from the deterministic composition (a fuzzy merge or an attached
+   alert) is keyed as `fuzzy:78:<16 hex>` instead of `cve:...`, so resolving
+   it through `POST /api/alerts/triage` or `POST /api/alerts/handoff` with
+   `group_key` selects every member. Pure CVE/GHSA groups keep their
+   deterministic `cve:`/`ghsa:` key. Pure same-title groups keep `title:`.
+5. **`anchor` explains mixed clusters.** Mixed groups report
+   `anchor: {kind, key}` (for example `{kind: "cve", key: "cve:CVE-2026-1111"}`).
+
+Fuzzy groups additionally report `kind: "fuzzy"` and use the anchor's label as
+their `title`. The response `summary` adds `mode`, `threshold`, `comparisons`,
+`merged_pairs`, `attached_alerts`, `anchor_comparisons`, `blocked` (large-set
+inverted-index path) and `comparison_limit_reached`.
+
+Fuzzy clusters are opt-in: calling `/groups` without `mode` keeps the exact
+deterministic contract above, and a `cve:`/`ghsa:` key created by the
+deterministic mode only selects deterministic members. Thresholds are
+clamped to `0.5`–`0.95`; invalid `mode` or `threshold` values return `400`.
+
+Behaviour at the default threshold (`0.78`):
+
+- `Supply chain compromise reported by researchers` and
+  `Supply chain attack reported by researchers` merge.
+- `Ransomware gang hits Acme Hospital` and `Ransomware gang hits Acme Bank`
+  stay separate (score ≈ `0.754`).
+- A paraphrase such as `Example Gateway RCE exploited in the wild` attaches
+  to `CVE-2026-1111: remote code execution in Example Gateway` through the
+  CVE anchor.
+- Titles with fewer than two meaningful tokens only match when their
+  normalised titles are identical; CVE/GHSA/RHSA identifiers are stripped
+  before tokenisation.
+- For more than 400 title-only alerts, comparisons are limited to alerts that
+  share a token or an exact normalised title (inverted index), with a cap of
+  500,000 candidate pairs. `summary.blocked` / `comparison_limit_reached`
+  signal that path. On that path, anchor lookups also skip tokens that appear
+  in more than 400 strong (CVE/GHSA) alerts; distinct title-only alerts with
+  no shared token or exact normalised title are not compared.
 
 ---
 
@@ -385,18 +450,26 @@ operator-provided adapter contract, not a first-party API guarantee.
 - `ALTER TABLE alerts ADD COLUMN IF NOT EXISTS suppressed_until TIMESTAMPTZ`
 - `ALTER TABLE alerts ADD COLUMN IF NOT EXISTS suppressed_reason TEXT`
 - `CREATE TABLE IF NOT EXISTS alert_handoffs (...)` with a unique
-  `(tenant_id, case_key)` key and `tenant_id` foreign key.
+  `(tenant_id, case_key)` key and `tenant_id` foreign key. After the optional
+  partition migration, the table-level key becomes
+  `(tenant_id, case_key, created_at)` because PostgreSQL requires the
+  partition key in unique constraints, while a small
+  `alert_handoff_keys` registry plus `BEFORE INSERT` trigger keeps
+  `(tenant_id, case_key)` globally unique across all partitions (section 10).
 - Indexes on `alerts(suppressed_until)` and
   `alert_handoffs(tenant_id, created_at DESC)` /
-  `alert_handoffs(tenant_id, status)`.
+  `alert_handoffs(tenant_id, status)` / `alert_handoffs(created_at)`.
+- `ensure_alert_handoff_partitions(months_ahead)` and
+  `prune_old_alert_handoffs(retention_days)` SQL functions used by retention
+  and by the optional partition migration (see section 10).
 
 No existing column changes type or loses data. Alerts created before the upgrade
 have `NULL` suppression fields and are treated as unsuppressed.
 
 `alert_handoffs.payload` stores the full handoff envelope (including the
 bundle) as JSON text. Bundles are immutable once recorded, matching the
-append-only case-trail model. Existing retention pruning for alerts and audit
-logs is unchanged; handoff records are not pruned by this increment.
+append-only case-trail model. Retention pruning (section 10) removes expired
+handoffs by `created_at`; the default window is 180 days.
 
 ---
 
@@ -413,7 +486,7 @@ shared API/payload helpers in `frontend/src/lib/triageApi.js`.
 | --- | --- | --- |
 | Alert Fatigue | KPI strip (actionable backlog, snoozed, unassigned actionable, SLA overdue, SLA due within 24h, oldest actionable age) plus severity, priority, aging, noisiest-source, assignee and status breakdowns. Truncated analysis windows are flagged. | `GET /api/alerts/fatigue` |
 | Triage Queue | Filter and search alerts, select alerts (including across pages), then apply status, priority, assignee/unassign, SLA (or clear), tags, attack phase, case summary and a snooze window/clear in one request. The page shows the active target and reports updated/skipped counts. | `GET /api/alerts`, `POST /api/alerts/triage` |
-| Duplicate Clusters | Scope (active/all), minimum cluster size, singleton toggle and search; expand a cluster to inspect member alerts; "Triage cluster" sends `group_key`, while "Hand off" opens the handoff form with that cluster preselected. | `GET /api/alerts/groups`, `POST /api/alerts/triage`, `POST /api/alerts/handoff` |
+| Duplicate Clusters | Scope (active/all), dedupe mode (exact or fuzzy with a similarity threshold), minimum cluster size, singleton toggle and search; expand a cluster to inspect member alerts; "Triage cluster" sends `group_key`, while "Hand off" opens the handoff form with that cluster preselected. Fuzzy summaries show the threshold and number of attached alerts, and mixed clusters show their advisory anchor. | `GET /api/alerts/groups`, `POST /api/alerts/triage`, `POST /api/alerts/handoff` |
 | Export | Builds an export with format (`security-findings`, `json` or `csv`), limit and list filters, downloads the file in the browser and reports the `X-ThreatDock-Export-Count` / `X-ThreatDock-Export-Truncated` metadata and filename. | `GET /api/alerts/export` |
 | Case Handoff | Creates a handoff from selected alerts, a duplicate cluster or matching filters; choose destination, case title and notes; shows the case key, delivery state, bundle summary and a bundle download. | `POST /api/alerts/handoff` |
 | Handoff History | Filter by status or destination, inspect a recorded handoff's envelope and bundle summary, download the bundle and retry failed or recorded deliveries (once a destination webhook is configured). Delivered handoffs are not retryable. | `GET /api/alerts/handoffs`, `GET /api/alerts/handoffs/{id}`, `POST /api/alerts/handoffs/{id}/retry` |
@@ -448,6 +521,18 @@ New suites:
   history, grouping, export and tenant-isolation tests.
 - `__tests__/alertHandoff.integration.test.js` — HTTP-level export filters,
   handoff recording, webhook delivery, retry and tenant-isolation tests.
+- `__tests__/fuzzyDedupe.test.js` — title similarity heuristics, deterministic
+  strong-key preservation, anchoring, threshold/scope controls, blocking and
+  fuzzy group-key parsing/resolution.
+- `__tests__/fuzzyDedupe.integration.test.js` — HTTP-level fuzzy clusters, key
+  validation, fuzzy cluster triage and handoff, tenant isolation and RBAC.
+- `__tests__/retention.test.js` — retention config/clamping, SQL-function and
+  fallback pruning paths, status aggregation, partition SQL builders and the
+  partition migration orchestration.
+- `__tests__/retention.integration.test.js` — admin retention status/run
+  endpoints, validation, RBAC and audit events.
+- `__tests__/stix.test.js` / `__tests__/taxii.integration.test.js` — STIX 2.1
+  mapping and the read-only TAXII 2.1 server (see `docs/STIX_TAXII.md`).
 
 The HTTP tests use `backend/test-helpers/fakeDb.js`, an in-memory database fake
 that understands only the SQL emitted by the alert routes; unsupported SQL
@@ -456,8 +541,9 @@ throws so route changes cannot silently bypass coverage.
 The frontend suite (`cd frontend && CI=true npm run test:ci`) covers the triage
 helpers, per-alert suppression in the alert list, and the Triage & Handoff
 workspace (bulk triage by alert or cluster, export metadata, handoff
-creation/detail/retry and viewer read-only behaviour). CI runs this suite and a
-production frontend build in addition to the backend tests.
+creation/detail/retry, exact/fuzzy cluster controls and viewer read-only
+behaviour). CI runs this suite and a production frontend build in addition to
+the backend tests.
 
 ---
 
@@ -468,9 +554,13 @@ production frontend build in addition to the backend tests.
   selections should use filters or cluster handoff. The handoff detail view
   shows the bundle summary and offers the bundle download rather than rendering
   the full envelope inline.
-- **Dedupe is deterministic, not fuzzy.** Alerts are grouped by CVE, GHSA, exact
-  normalised title (≥ 32 characters) or themselves. Paraphrased headlines and
-  indicators other than CVE/GHSA are not merged.
+- **Fuzzy dedupe is opt-in and heuristic.** Default grouping remains
+  deterministic. `mode=fuzzy` clusters paraphrased title-only alerts and
+  attaches them to a matching CVE/GHSA anchor; it never merges two different
+  CVE/GHSA groups, and fuzzy keys change when cluster membership changes.
+  Indicators other than CVE/GHSA in the alert text are not used for grouping.
+  Very large title-only sets use token blocking, so unrelated titles with no
+  shared token or exact normalised title are not compared.
 - **Fatigue metrics analyse at most the 20,000 most recent alerts** for the
   tenant; `truncated: true` signals the cap. Export and group analysis are
   capped at 5,000; triage and handoff at 500 alerts per request.
@@ -485,3 +575,118 @@ production frontend build in addition to the backend tests.
 - **CSV formula neutralisation prefixes a single quote** to cells starting with
   formula characters. Consumers that need the untouched value should use
   `format=json` or `format=security-findings`.
+- **Retention is global and time-based.** Alerts, case handoffs and audit logs
+  are pruned by window (`ALERT_RETENTION_DAYS`, `ALERT_HANDOFF_RETENTION_DAYS`,
+  `AUDIT_RETENTION_DAYS`) regardless of tenant or workflow state. On a fresh
+  install without `scripts/migrate-partitioning.js`, alert pruning only removes
+  terminal alerts whose `updated_at` is past the window. Partition migration is
+  manual and requires a maintenance window; see section 10.
+
+---
+
+## 10. Retention and `alert_handoffs` partitioning
+
+Retention runs weekly in the backend scheduler and can also be triggered by an
+admin through the API:
+
+| Job | Schedule | Function |
+| --- | --- | --- |
+| Alert retention | Sunday 03:00 | `pruneOldAlerts` → `prune_old_alerts(days)` or terminal-alert fallback |
+| Handoff retention | Sunday 03:15 | `ensure_alert_handoff_partitions` → `prune_old_alert_handoffs(days)` (partition-aware) |
+| Audit retention | Monday 02:00 | `pruneOldAuditLogs` |
+
+Configuration (environment variables):
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `ALERT_RETENTION_DAYS` | `90` | Alert retention window (1–3650 days). |
+| `ALERT_HANDOFF_RETENTION_DAYS` | `180` | Case handoff retention window (1–3650 days). |
+| `AUDIT_RETENTION_DAYS` | `90` | Audit log retention window (1–3650 days). |
+| `RETENTION_BATCH_SIZE` | `5000` | Batch size for the fallback `DELETE` path (100–50000). |
+| `HANDOFF_PARTITION_LOOKAHEAD_MONTHS` | `3` | Future monthly partitions maintained by the weekly job (0–120). |
+
+### Admin endpoints
+
+| Method | Path | Role | Description |
+| --- | --- | --- | --- |
+| `GET` | `/api/retention/status` | admin | Retention config, row/oldest/newest stats per table and `alert_handoffs` partition state. |
+| `POST` | `/api/retention/run` | admin | Run retention for `target` = `all`, `handoffs`, `alerts` or `audit`. `days` optionally overrides the window for a single target. |
+
+```bash
+# Inspect windows, table sizes and partitions
+curl http://localhost:5002/api/retention/status \
+  -H "Authorization: Bearer $ADMIN_TOKEN"
+
+# Prune handoffs older than 365 days now
+curl -X POST http://localhost:5002/api/retention/run \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"target":"handoffs","days":365}'
+```
+
+`POST /api/retention/run` rejects unknown fields, invalid targets, out-of-range
+`days` and `days` combined with `target: "all"` (`400`). Every run writes a
+`retention_run` audit event (`entity_type: "retention"`, metadata with target,
+days and results). Retention is global across tenants, so both endpoints
+require `admin`; `editor`/`viewer` receive `403`.
+
+### Optional monthly partitioning
+
+`alert_handoffs` is created as a plain table for compatibility. To switch an
+existing deployment to PostgreSQL declarative range partitioning keyed on
+`created_at`:
+
+```bash
+cd backend
+npm run migrate:handoff-partitioning -- --dry-run   # print the SQL plan
+npm run migrate:handoff-partitioning                # perform the migration
+```
+
+The migration:
+
+1. Locks `alert_handoffs` (`ACCESS EXCLUSIVE`) inside one transaction and renames
+   the old table to `alert_handoffs_unpartitioned`.
+2. Creates a partitioned parent with `PRIMARY KEY (id, created_at)` and
+   `UNIQUE (tenant_id, case_key, created_at)`, plus monthly partitions covering
+   every month present in the old data through `now + 24 months`.
+3. Copies rows (preserving ids and `COALESCE(created_at, CURRENT_TIMESTAMP)`),
+   resets the `alert_handoffs_id_seq` sequence, backfills the
+   `alert_handoff_keys` registry, installs the `BEFORE INSERT` key trigger,
+   drops the old table and recreates the indexes.
+4. Installs `ensure_alert_handoff_partitions` and `prune_old_alert_handoffs`.
+
+It is idempotent: a table that is already partitioned only gets the functions
+and missing future partitions. Schedule it during a maintenance window; while
+the lock is held, handoff writes wait.
+
+`prune_old_alert_handoffs(days)` drops whole `alert_handoffs_YYYY_MM` partitions
+whose upper bound is at or before the cutoff, then deletes any remaining old
+rows (for example rows in the current boundary month or a manually attached
+partition), and returns the total removed. On a plain table it performs the
+`DELETE` only. `ensure_alert_handoff_partitions(months_ahead)` creates missing
+future month partitions; both are no-ops on a plain table.
+
+- **Uniqueness after partitioning.** PostgreSQL requires the partition key in
+  unique constraints, so the table-level key becomes
+  `UNIQUE (tenant_id, case_key, created_at)`. `createSchema` and the migration
+  keep a non-partitioned `alert_handoff_keys (tenant_id, case_key)` registry
+  populated by a `BEFORE INSERT` trigger, so `(tenant_id, case_key)` remains
+  globally unique across partitions; a duplicate key still raises a unique
+  violation that the handoff route retries with a new key. `case_key`
+  generation is unchanged. The key registry is not pruned by retention (one
+  small row per case key ever created), so a pruned case key is never reused.
+- **Id lookups.** `GET /api/alerts/handoffs/{id}` and retries look up by `id`
+  (and `tenant_id`), which is not the partition key; with many partitions those
+  lookups scan partitions. Retention keeps the partition count bounded.
+- **Migration tested with a database fake, not a live PostgreSQL server in CI.**
+  Dry-run the migration and take a backup before running it in production.
+
+---
+
+## 11. STIX 2.1 / TAXII 2.1
+
+The same alerts are exposed read-only as STIX 2.1 through a TAXII 2.1 server at
+`/taxii2/` (and `/api/taxii2/`, `/api/v1/taxii2/`). It reuses the existing
+JWT/tenant boundary and `viewer` role, supports the `alerts` and
+`active-alerts` collections, `added_after`/`next` paging and `match[...]`
+filters. See [`docs/STIX_TAXII.md`](STIX_TAXII.md) for the endpoint contract,
+alert-to-STIX mapping and limitations.

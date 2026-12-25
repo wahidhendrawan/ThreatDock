@@ -859,6 +859,7 @@ module.exports = {
   findingStatusFor,
   parseTags,
   normalizeTagsInput,
+  isValidHttpUrl,
   isSuppressed,
   validateAlertUpdates,
   buildUpdateSql,
