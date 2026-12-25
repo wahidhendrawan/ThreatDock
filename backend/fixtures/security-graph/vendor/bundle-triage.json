@@ -1,0 +1,315 @@
+{
+  "schema_version": "0.2",
+  "generated_at": "2026-12-24T09:00:00Z",
+  "source": {
+    "tool": "ExampleTriage",
+    "version": "1.0.0",
+    "url": "https://example.com/triage"
+  },
+  "findings": [
+    {
+      "schema_version": "0.2",
+      "id": "example:triage-001",
+      "source": {
+        "tool": "ExampleTriage",
+        "version": "1.0.0",
+        "url": "https://example.com/triage"
+      },
+      "title": "Deserialization of untrusted JSON in checkout service",
+      "description": "The checkout service merges request JSON with json-parser 1.2.3, which is vulnerable to prototype pollution (CVE-2026-1111).",
+      "impact": "An unauthenticated caller can modify Object.prototype and bypass the role check on the checkout API.",
+      "severity": "critical",
+      "status": "in_progress",
+      "category": "vulnerability",
+      "created_at": "2026-12-20T09:00:00Z",
+      "updated_at": "2026-12-24T08:15:00Z",
+      "triaged_at": "2026-12-20T11:30:00Z",
+      "triaged_by": "analyst@example.com",
+      "asset": {
+        "type": "web_application",
+        "id": "https://shop.acme.example",
+        "name": "acme/shop",
+        "location": "https://shop.acme.example/api/checkout"
+      },
+      "identifiers": {
+        "cve": [
+          "CVE-2026-1111"
+        ],
+        "cwe": [
+          "CWE-502"
+        ],
+        "package": "json-parser@1.2.3"
+      },
+      "evidence": [
+        "ev:triage-001"
+      ],
+      "remediation": "Upgrade json-parser to 1.2.4 and reject prototype-polluting keys at the API boundary.",
+      "references": [
+        "https://example.com/advisories/CVE-2026-1111"
+      ],
+      "assignee": "sre-oncall@example.com",
+      "priority": "p1",
+      "tags": [
+        "cve",
+        "dependency",
+        "internet-facing"
+      ],
+      "due_at": "2026-12-27T17:00:00Z",
+      "sla": {
+        "state": "on_track",
+        "policy": "critical: 7 days"
+      },
+      "triage_note": "Reachable without authentication from the public checkout API; exploit attempt seen in the logs.",
+      "retest_status": "not_requested",
+      "cvss": {
+        "version": "3.1",
+        "score": 9.8,
+        "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        "severity": "critical"
+      },
+      "epss": {
+        "score": 0.91,
+        "percentile": 0.99,
+        "updated_at": "2026-12-23T00:00:00Z"
+      },
+      "kev": {
+        "listed": true,
+        "due_at": "2026-12-30T00:00:00Z",
+        "ransomware": true
+      },
+      "ticket": {
+        "provider": "github",
+        "key": "#482",
+        "url": "https://github.com/acme/shop/issues/482"
+      },
+      "attributes": {
+        "engagement": "acme-q4-2026"
+      }
+    },
+    {
+      "schema_version": "0.2",
+      "id": "example:triage-002",
+      "source": {
+        "tool": "ExampleTriage",
+        "version": "1.0.0",
+        "url": "https://example.com/triage"
+      },
+      "title": "SQL injection in product search",
+      "description": "The search endpoint concatenates the q parameter into a SQL query instead of using bound parameters.",
+      "impact": "An unauthenticated caller can read rows from any table, including customer records.",
+      "severity": "high",
+      "status": "resolved",
+      "category": "vulnerability",
+      "created_at": "2026-12-21T09:00:00Z",
+      "updated_at": "2026-12-22T16:30:00Z",
+      "triaged_at": "2026-12-21T10:00:00Z",
+      "triaged_by": "analyst@example.com",
+      "resolved_at": "2026-12-22T16:30:00Z",
+      "asset": {
+        "type": "web_application",
+        "id": "https://shop.acme.example",
+        "name": "acme/shop",
+        "location": "https://shop.acme.example/search"
+      },
+      "identifiers": {
+        "cwe": [
+          "CWE-89"
+        ]
+      },
+      "evidence": [
+        "ev:triage-002"
+      ],
+      "remediation": "Use parameterised queries in src/search/query.ts and add a regression test for boolean payloads.",
+      "assignee": "appsec@example.com",
+      "priority": "p2",
+      "tags": [
+        "sqli",
+        "internet-facing"
+      ],
+      "due_at": "2026-12-22T17:00:00Z",
+      "sla": {
+        "state": "closed",
+        "policy": "high: 7 days"
+      },
+      "triage_note": "Reproduced on staging; the same query builder is used by the category filter.",
+      "remediation_note": "Fixed in PR #471 (bound parameters); deployed to production on 2026-12-22 and re-scanned.",
+      "retest_status": "passed",
+      "retested_at": "2026-12-22T15:30:00Z",
+      "cvss": {
+        "version": "3.1",
+        "score": 8.1,
+        "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        "severity": "high"
+      },
+      "epss": {
+        "score": 0.12,
+        "percentile": 0.62,
+        "updated_at": "2026-12-23T00:00:00Z"
+      },
+      "kev": {
+        "listed": false,
+        "ransomware": false
+      },
+      "ticket": {
+        "provider": "jira",
+        "key": "SEC-42",
+        "url": "https://acme.atlassian.net/browse/SEC-42"
+      },
+      "before": {
+        "query": "SELECT ... WHERE name LIKE '%${q}%'",
+        "safe": false
+      },
+      "after": {
+        "query": "SELECT ... WHERE name LIKE ?",
+        "safe": true
+      },
+      "attributes": {
+        "engagement": "acme-q4-2026"
+      }
+    },
+    {
+      "schema_version": "0.2",
+      "id": "example:triage-003",
+      "source": {
+        "tool": "ExampleTriage",
+        "version": "1.0.0",
+        "url": "https://example.com/triage"
+      },
+      "title": "Build runner contacted an address outside the allowlist",
+      "description": "The egress sensor recorded a TLS connection from build-runner-07 to 198.51.100.24:443, which is not in the egress allowlist.",
+      "severity": "low",
+      "status": "open",
+      "category": "alert",
+      "created_at": "2026-12-24T06:00:00Z",
+      "asset": {
+        "type": "host",
+        "id": "host:build-runner-07",
+        "name": "build-runner-07"
+      },
+      "identifiers": {
+        "alert_id": "ALERT-9001"
+      },
+      "evidence": [
+        "ev:triage-003"
+      ],
+      "tags": [
+        "build-runner",
+        "egress"
+      ],
+      "attributes": {
+        "engagement": "acme-q4-2026"
+      }
+    }
+  ],
+  "evidence": [
+    {
+      "schema_version": "0.2",
+      "id": "ev:triage-001",
+      "finding_id": "example:triage-001",
+      "kind": "scan_output",
+      "source_tool": "ExampleTriage",
+      "collected_at": "2026-12-20T09:00:00Z",
+      "summary": "Dependency scan: json-parser 1.2.3 matched CVE-2026-1111",
+      "content": "json-parser 1.2.3 resolved from registry.example.com; advisory CVE-2026-1111 applies to the merge helper.",
+      "asset": {
+        "type": "file",
+        "id": "package-lock.json",
+        "location": "line 184"
+      },
+      "reference": "https://github.com/acme/shop.git/package-lock.json#L184",
+      "hash": "sha256:6fd535178423c38cbab9ac30bb504dea36a0401b6ec5216f61f83ab82aeb59b9",
+      "size_bytes": 105,
+      "metadata": {
+        "scanner": "ExampleSca",
+        "scan_id": "scan-2026-12-20",
+        "package": "json-parser@1.2.3"
+      }
+    },
+    {
+      "schema_version": "0.2",
+      "id": "ev:triage-002",
+      "finding_id": "example:triage-002",
+      "kind": "http_exchange",
+      "source_tool": "ExampleTriage",
+      "collected_at": "2026-12-20T09:00:00Z",
+      "summary": "Search endpoint returned rows for a boolean SQL injection payload",
+      "content": "GET /search?q=1%27%20OR%201%3D1-- HTTP/1.1\nHost: shop.acme.example\n\nHTTP/1.1 200 OK\n{\"items\": [...], \"rows_returned\": 1842}",
+      "asset": {
+        "type": "file",
+        "id": "src/search/query.ts",
+        "location": "line 57"
+      },
+      "reference": "src/search/query.ts:57",
+      "hash": "sha256:cc73cc2deefbeede9e05ce33287bf7994bc568c4fa35ec0f709e71f4eb3e4041",
+      "size_bytes": 123,
+      "metadata": {
+        "request_id": "req-7f3a",
+        "endpoint": "GET /search",
+        "param": "q"
+      }
+    },
+    {
+      "schema_version": "0.2",
+      "id": "ev:triage-003",
+      "finding_id": "example:triage-003",
+      "kind": "log",
+      "source_tool": "ExampleTriage",
+      "collected_at": "2026-12-20T09:00:00Z",
+      "summary": "Build runner opened an outbound TLS connection to an unlisted address",
+      "content": "2026-12-24T05:58:11Z build-runner-07 outbound tcp 198.51.100.24:443 allowed by egress-default (bytes_out=8423312)",
+      "asset": {
+        "type": "file",
+        "id": "/var/log/egress/egress.log",
+        "location": "line 90211"
+      },
+      "reference": "/var/log/egress/egress.log:90211",
+      "hash": "sha256:b751a8b604b456ab83698e5ee02ca38f27bae9967e392b319930c7ed6b33e62a",
+      "size_bytes": 113,
+      "metadata": {
+        "sensor": "egress-default",
+        "rule": "unlisted-egress",
+        "destination": "198.51.100.24:443"
+      }
+    }
+  ],
+  "summary": {
+    "total": 3,
+    "by_status": {
+      "open": 1,
+      "triaged": 0,
+      "in_progress": 1,
+      "resolved": 1,
+      "accepted": 0,
+      "false_positive": 0
+    },
+    "by_severity": {
+      "info": 0,
+      "low": 1,
+      "medium": 0,
+      "high": 1,
+      "critical": 1
+    },
+    "by_priority": {
+      "p1": 1,
+      "p2": 1,
+      "p3": 0,
+      "p4": 0,
+      "unset": 1
+    },
+    "by_retest_status": {
+      "not_requested": 1,
+      "requested": 0,
+      "passed": 1,
+      "failed": 0,
+      "unset": 1
+    }
+  },
+  "attributes": {
+    "engagement": {
+      "id": "acme-q4-2026",
+      "client": "Acme",
+      "scope": "shop.acme.example"
+    },
+    "mapping": "synthetic triage export modeled on the VulnBoard, Forensis, and ThreatDock security-findings mappings"
+  }
+}

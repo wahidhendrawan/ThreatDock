@@ -13,8 +13,6 @@
   "devDependencies": {
     "@babel/core": "^8.1.9",
     "@babel/preset-env": "8.1.5",
-    "ajv": "^8.20.0",
-    "ajv-formats": "^3.0.1",
     "jest": "^30.5.2",
     "sqlite3": "^6.0.1",
     "supertest": "7.3.2"
@@ -23,6 +21,8 @@
     "uuid": "11.1.1"
   },
   "dependencies": {
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
     "axios": "^1.22.0",
     "bcryptjs": "^3.0.3",
     "bull": "^4.16.0",

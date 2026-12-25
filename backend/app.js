@@ -795,6 +795,10 @@ mountApi('/osint', apiLimiter, authMiddleware, osintRouter);
 const ingestionRouter = require('./routes/ingestion')(db, { fetchAllSources, deadLetterQueue });
 mountApi('/ingestion', apiLimiter, authMiddleware, ingestionRouter);
 
+// Unified Security Graph / correlation engine API.
+const graphRouter = require('./routes/graph')(db);
+mountApi('/graph', apiLimiter, authMiddleware, graphRouter);
+
 // Swagger API docs
 const swaggerSpec = require('./services/swagger');
 app.use('/swagger', express.static('public/swagger'));

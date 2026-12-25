@@ -1,0 +1,236 @@
+{
+  "schema_version": "0.2",
+  "generated_at": "2026-12-24T06:30:00Z",
+  "source": {
+    "tool": "Forensis",
+    "version": "0.9.0",
+    "url": "https://github.com/wahidhendrawan/Forensis"
+  },
+  "findings": [
+    {
+      "schema_version": "0.2",
+      "id": "forensis:alert:9001",
+      "source": {
+        "tool": "Forensis",
+        "version": "0.9.0",
+        "url": "https://github.com/wahidhendrawan/Forensis"
+      },
+      "title": "Exploit attempt against checkout API",
+      "description": "The access log shows repeated POST /api/checkout requests carrying a prototype-pollution payload.",
+      "impact": "A successful request can alter server-side object prototypes and bypass the checkout role check.",
+      "severity": "high",
+      "status": "in_progress",
+      "category": "alert",
+      "created_at": "2026-12-24T06:00:00Z",
+      "updated_at": "2026-12-24T06:20:00Z",
+      "asset": {
+        "type": "web_application",
+        "id": "https://shop.acme.example",
+        "name": "acme/shop",
+        "location": "https://shop.acme.example/api/checkout"
+      },
+      "identifiers": {
+        "alert_id": "ALERT-9001"
+      },
+      "evidence": [
+        "ev:forensis-9001"
+      ],
+      "references": [
+        "https://attack.mitre.org/techniques/T1190/"
+      ],
+      "assignee": "ir-oncall@example.com",
+      "priority": "p1",
+      "tags": [
+        "incident",
+        "internet-facing",
+        "web"
+      ],
+      "attributes": {
+        "engagement": "acme-q4-2026",
+        "alert_source": "nginx-access",
+        "attack_phase": "Initial Access",
+        "exposure": "internet-facing",
+        "asset_criticality": "high",
+        "ttp": {
+          "engine": "forensis-ttp/0.9.0",
+          "techniques": [
+            {
+              "id": "T1190",
+              "name": "Exploit Public-Facing Application",
+              "tactic": "Initial Access"
+            }
+          ],
+          "tactics": [
+            {
+              "tactic": "Initial Access",
+              "techniques": [
+                "T1190"
+              ],
+              "observations": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "schema_version": "0.2",
+      "id": "forensis:alert:9002",
+      "source": {
+        "tool": "Forensis",
+        "version": "0.9.0",
+        "url": "https://github.com/wahidhendrawan/Forensis"
+      },
+      "title": "Build runner beaconing to known C2 address",
+      "description": "Egress sensor recorded TLS connections from build-runner-07 to 203.0.113.10 every 60 seconds.",
+      "impact": "The build runner may be under attacker control and could leak repository credentials.",
+      "severity": "high",
+      "status": "open",
+      "category": "alert",
+      "created_at": "2026-12-24T06:05:00Z",
+      "updated_at": "2026-12-24T06:10:00Z",
+      "asset": {
+        "type": "host",
+        "id": "host:build-runner-07",
+        "name": "build-runner-07"
+      },
+      "identifiers": {
+        "alert_id": "ALERT-9002"
+      },
+      "evidence": [
+        "ev:forensis-9002"
+      ],
+      "references": [
+        "https://attack.mitre.org/techniques/T1071/"
+      ],
+      "assignee": "ir-oncall@example.com",
+      "priority": "p2",
+      "tags": [
+        "incident",
+        "egress",
+        "build-runner"
+      ],
+      "attributes": {
+        "engagement": "acme-q4-2026",
+        "alert_source": "egress-sensor",
+        "attack_phase": "Command and Control",
+        "exposure": "internal",
+        "asset_criticality": "high",
+        "iocs": [
+          {
+            "kind": "ip",
+            "value": "203.0.113.10",
+            "host": "203.0.113.10",
+            "role": "c2",
+            "files": [
+              "/var/log/egress/egress.log"
+            ]
+          }
+        ],
+        "ttp": {
+          "engine": "forensis-ttp/0.9.0",
+          "techniques": [
+            {
+              "id": "T1071",
+              "name": "Application Layer Protocol",
+              "tactic": "Command and Control"
+            }
+          ],
+          "tactics": [
+            {
+              "tactic": "Command and Control",
+              "techniques": [
+                "T1071"
+              ],
+              "observations": 1
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "evidence": [
+    {
+      "schema_version": "0.2",
+      "id": "ev:forensis-9001",
+      "finding_id": "forensis:alert:9001",
+      "kind": "log",
+      "source_tool": "Forensis",
+      "collected_at": "2026-12-24T06:00:00Z",
+      "summary": "Nginx access log: repeated POST /api/checkout with prototype-pollution payload",
+      "content": "2026-12-24T05:58:12Z 203.0.113.77 POST /api/checkout 200 \"{\\\"__proto__\\\":{\\\"isAdmin\\\":true}}\"\n2026-12-24T05:58:19Z 203.0.113.77 POST /api/checkout 403 \"{\\\"__proto__\\\":{\\\"role\\\":\\\"admin\\\"}}\"",
+      "asset": {
+        "type": "file",
+        "id": "/var/log/nginx/access.log",
+        "location": "line 88421"
+      },
+      "reference": "/var/log/nginx/access.log:88421",
+      "metadata": {
+        "alert_id": "ALERT-9001",
+        "host": "shop.acme.example",
+        "source_ip": "203.0.113.77"
+      },
+      "hash": "sha256:d2b8ea495f30986440545d6a23a26d22292c68b2ec2c176f7a0dcbc2a6d08bab",
+      "size_bytes": 189
+    },
+    {
+      "schema_version": "0.2",
+      "id": "ev:forensis-9002",
+      "finding_id": "forensis:alert:9002",
+      "kind": "log",
+      "source_tool": "Forensis",
+      "collected_at": "2026-12-24T06:05:00Z",
+      "summary": "Egress log: build-runner-07 opened TLS connections to 203.0.113.10:8080",
+      "content": "2026-12-24T05:40:02Z build-runner-07 -> 203.0.113.10:8080 TLS SNI=cdn.evil.example bytes=2140\n2026-12-24T05:41:02Z build-runner-07 -> 203.0.113.10:8080 TLS bytes=2136",
+      "asset": {
+        "type": "file",
+        "id": "/var/log/egress/egress.log",
+        "location": "line 90211"
+      },
+      "reference": "/var/log/egress/egress.log:90211",
+      "metadata": {
+        "alert_id": "ALERT-9002",
+        "host": "build-runner-07",
+        "destination_ip": "203.0.113.10"
+      },
+      "hash": "sha256:7a04115a87cee4c2edee44782a46e3f2e8283e0dac97143d5061fcc14278671f",
+      "size_bytes": 166
+    }
+  ],
+  "summary": {
+    "total": 2,
+    "by_status": {
+      "open": 1,
+      "triaged": 0,
+      "in_progress": 1,
+      "resolved": 0,
+      "accepted": 0,
+      "false_positive": 0
+    },
+    "by_severity": {
+      "info": 0,
+      "low": 0,
+      "medium": 0,
+      "high": 2,
+      "critical": 0
+    },
+    "by_priority": {
+      "p1": 1,
+      "p2": 1,
+      "p3": 0,
+      "p4": 0,
+      "unset": 0
+    },
+    "by_retest_status": {
+      "not_requested": 0,
+      "requested": 0,
+      "passed": 0,
+      "failed": 0,
+      "unset": 2
+    }
+  },
+  "attributes": {
+    "engagement": "acme-q4-2026",
+    "case_id": "CASE-2026-121",
+    "mapping": "Forensis alert/artifact evidence mapped to security-findings v0.2"
+  }
+}
